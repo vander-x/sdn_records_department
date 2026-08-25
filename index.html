@@ -1472,9 +1472,7 @@
                                     if (name.startsWith("BV_") || name.startsWith("NV_")) {
                                         const view      = new DataView(new Uint8Array(value).buffer);
                                         const converted = parseInt(view.getFloat32(4, true));
-                                        if (stats[name] == null || converted > stats[name]) {
-                                            stats[name] = converted;
-                                        }
+                                        stats[name] = converted;
                                     }
                                 }
                             }
