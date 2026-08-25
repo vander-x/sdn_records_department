@@ -1472,6 +1472,8 @@
                                     if (name.startsWith("BV_") || name.startsWith("NV_")) {
                                         const view      = new DataView(new Uint8Array(value).buffer);
                                         const converted = parseInt(view.getFloat32(4, true));
+                                        // Get the last value from the file, not the largest.
+                                        // Assume SaveFile is chronological, becuase otherwise it's madness
                                         stats[name] = converted;
                                     }
                                 }
