@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
     decodeChoiceKeyHex,
     decodeChoiceOptionId,
+    extractPlayerChoices,
     encodeChoiceIds,
     decodeChoiceIds,
 } from '../gvas_parser/choice_decoder.js';
@@ -109,4 +110,50 @@ assert.equal(onlyAnti.key, 'antihero');
 const numericStrings = robertPersonality({ 'NV_Robert Hero': '25', 'NV_Robert Antihero': '4' });
 assert.equal(numericStrings.key, 'true-hero');
 
-console.log(`ok: ${Object.keys(choice_catalog).length} options, ${Object.keys(choice_node_scenes).length} node scenes, ${Object.keys(choice_global_stats).length} global stats, personality cases passed`);
+// Save extraction handles known choices, node-key disambiguation, and unknown future option IDs.
+function optionBytes(hex) {
+    const bytes = new Uint8Array(16);
+    for (let i = 0; i < 16; i += 4) {
+        const chunk = hex.slice(i * 2, (i + 4) * 2);
+        for (let j = 0; j < 4; j++) {
+            bytes[i + j] = parseInt(chunk.slice((3 - j) * 2, (4 - j) * 2), 16);
+        }
+    }
+    return bytes;
+}
+function saveProperties(entries) {
+    const mapValue = entries.map(([keyBytes, optionBytesValue]) => [
+        `CHOICE_${Buffer.from(keyBytes).toString('base64url')}`,
+        [{ value: optionBytesValue }],
+    ]);
+    return [{
+        type: 'ArrayProperty',
+        name: 'SceneSnapshots',
+        value: [[null, { value: mapValue }]],
+    }];
+}
+const knownNode = 'Node_SDN_EP01_SQ0010-0010x_Choice';
+const keyForNode = node => Buffer.from(
+    Object.entries(choice_node_keys).find(([, mapped]) => mapped === node)[0],
+    'hex',
+);
+const knownKey = keyForNode(knownNode);
+const duplicateKey = keyForNode(duplicateNode);
+const unknownKey = Uint8Array.from({ length: 16 }, (_, i) => i + 1);
+const unknownOption = new Uint8Array(16).fill(0xff);
+const extracted = await extractPlayerChoices(saveProperties([
+    [knownKey, optionBytes(choice_node_catalog[knownNode].options[1])],
+    [duplicateKey, optionBytes(duplicateOption)],
+    [unknownKey, unknownOption],
+]));
+assert.equal(extracted.length, 3);
+assert.equal(extracted[0].node, knownNode);
+assert.match(extracted[0].speaker, /Soothing Voice/i);
+assert.equal(extracted[0].image, 'assets/img/choices/101_who_are_you.webp');
+assert.equal(extracted[1].node, duplicateNode);
+assert.equal(extracted[2].optionId, 'F'.repeat(32));
+assert.equal(extracted[2].text, null);
+assert.equal(extracted[2].image, null);
+assert.equal(extracted[2].globalStats, null);
+
+console.log(`ok: ${Object.keys(choice_catalog).length} options, ${Object.keys(choice_node_scenes).length} node scenes, ${Object.keys(choice_global_stats).length} global stats, personality + extraction cases passed`);
