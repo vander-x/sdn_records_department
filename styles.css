@@ -3224,3 +3224,119 @@ body.lightbox-open { overflow: hidden; }
     .choice-list { gap: 6px; }
     .choice-card { break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* ── READABILITY PASS ───────────────────────────────── */
+body { font-size: 15px; }
+.header-eyebrow,
+.dispatch-eyebrow,
+.paper-dept { font-size: 11px; }
+.console-subtitle,
+.upload-sub,
+.savepath-popup,
+.savepath-code,
+.savepath-popup-note,
+.permalink-popup { font-size: 12px; }
+.savepath-popup-label,
+.info-key,
+.record-count,
+.journey-episode-count,
+.analysis-signal-ep,
+.analysis-status,
+.analysis-summary-pill,
+.stats-footnote,
+.image-lightbox-kicker,
+.toast,
+.header-chip,
+.ticker-label,
+.ticker-next,
+.romance-metric span,
+.stat-type-badge,
+.profile-id-active,
+.profile-id-back-kicker,
+.profile-id-flip-hint,
+.profile-id-hint { font-size: 10px; }
+.status-bar,
+.panel-label,
+.btn-console,
+.error-head,
+.paper-section-title,
+.journey-empty,
+.journey-hint,
+.journey-summary-quip,
+.journey-episode-quip,
+.romance-quip,
+.analysis-copy,
+.analysis-insights,
+.analysis-episode-row,
+.analysis-empty,
+.analysis-callout,
+.analysis-signal,
+.choice-episode-btn,
+.choice-select,
+.choice-global-stat,
+.choice-context-summary,
+.choice-context-text,
+.choice-picked-text,
+.choice-scene-hint,
+.choice-speaker,
+.choice-scene-tag,
+.profile-chip,
+.profile-case-flags,
+.field-label,
+.field-note,
+.hr-paper thead th,
+.ticker-text,
+.page-footer { font-size: 12px; }
+.choice-toolbar input[type="search"] { font-size: 13px; }
+.choice-context-text,
+.choice-picked-text { font-size: 14px; line-height: 1.5; }
+.choice-toggle,
+.choice-count,
+.btn-mini,
+.journey-summary-pill,
+.romance-metric strong,
+.analysis-kicker,
+.analysis-chip,
+.rarest-rank,
+.rarest-choice,
+.rarest-meta,
+.rarest-pct,
+.compare-table,
+.compare-table th,
+.compare-choice-list,
+.what-if-check,
+.what-if-range { font-size: 12px; }
+.paper-tab { font-size: 11px; }
+.journey-episode-title,
+.journey-item-text { font-size: 13px; }
+.paper-case-flags { font-size: 10px; line-height: 1.4; }
+.profile-id-back { font-size: 10px; }
+.profile-id-back strong { font-size: 12px; }
+.analysis-note,
+.analysis-copy,
+.analysis-insights { line-height: 1.55; }
+.analysis-note { font-size: 13px; }
+.analysis-copy { font-size: 13px; }
+.analysis-headline { font-size: 18px; }
+.analysis-kicker { letter-spacing: 0.1em; }
+.choice-scene-hint { font-size: 10px; }
+.paper-meta-row,
+.profile-caption,
+.paper-case-flags { font-size: 11px; }
+.rarest-choice { font-size: 13px; }
+.rarest-meta { font-size: 11px; }
+.rarest-pct { font-size: 12px; }
+.journey-item-text { line-height: 1.35; }
+.hr-verdict-text { font-size: 20px; }
+
+@media (max-width: 520px) {
+    .paper-dept { font-size: 9px; }
+    .paper-tab { font-size: 10px; padding: 7px 9px; }
+    .choice-picked-text { font-size: 13px; }
+    .choice-context-text { font-size: 13px; }
+    .field-note { font-size: 10.5px; }
+    .profile-chip { font-size: 10px; }
+    .profile-id-hint { font-size: 9px; }
+    .journey-item-text { font-size: 12px; }
+    .analysis-headline { font-size: 16px; }
+}
