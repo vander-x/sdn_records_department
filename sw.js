@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sdn-records-v27';
+const CACHE_NAME = 'sdn-records-v28';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -13,10 +13,13 @@ const CORE_ASSETS = [
     './choice_scene_images.js',
     './choice_node_scenes.js',
     './choice_global_stats.js',
+    './trophy_catalog.js',
+    './trophy_logic.js',
     './gvas_parser/sav_reader.js',
     './gvas_parser/sav_properties.js',
     './gvas_parser/permalink_map.js',
     './gvas_parser/choice_decoder.js',
+    './gvas_parser/gameplay.js',
     './gvas_parser/personality.js',
     './assets/img/rob.webp',
     './assets/img/bb.webp',

@@ -13,7 +13,7 @@ Built for players who want to check their run before the next episode, plan a re
    - **Windows:** `%LOCALAPPDATA%\Dispatch\Saved\SaveGames\`
    - **Steam / Linux / Proton:** `<SteamLibrary>/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames/`
 3. Drop **`SaveSlot0.sav`** (or `SaveSlot1.sav`–`SaveSlot3.sav`) into the floppy drive.
-4. Browse **Career Milestones**, **Interpersonal**, **Profile Analysis**, and **Dialogue Choices** by episode.
+4. Browse **Career Milestones**, **Interpersonal**, **Profile Analysis**, **Trophy Case**, and **Dialogue Choices** by episode.
 5. Optional: press **Link** to copy a shareable permalink (stats + choice IDs), or **Export** to download a JSON profile report.
 
 Run it locally with any static server:
@@ -27,6 +27,7 @@ python3 -m http.server 8000
 
 - **All 8 episodes covered** — career and relationship milestones plus a dedicated **Dialogue Choices** tab with your picked options grouped by episode, including the often-missing **Episode 6**.
 - **Profile Analysis** — a fan-made readout derived from your save: Robert's ending using the game's 20-point Hero/Antihero gates (True Hero, Antihero, or Everyman), Mentor Score and Sweet Exit route gates with exact gaps, resolved Visi outcome, romance route flag evidence, **Impulse under pressure** and **Team trust** behavior meters, a rarest-picks card with HR roasts, a narrative-choice chart by episode, and a snarky **SDN HR Verdict** you can re-roll or copy as a dossier.
+- **Trophy Case** — audits all 36 official Dispatch achievements against save fields (story choices, career rank, hero ranks/stats/synergies, shift records) and marks each one **Earned**, **Locked**, or **Not in save** with the evidence found; it is a local save audit, not a Steam/PSN sync.
 - **Interactive dossier** — click any milestone screenshot to open a lightbox, filter dialogue choices with episode chips, copy the permalink with one click, export JSON, and enjoy a little Dispatch-style HR humor sprinkled through the interface.
 - **Interactive SDN header** — a live **SDN Wire** ticker with rotating snarky headlines (click for the next one), click-to-cycle job title, and an **HR memo** hotline button with random HR commentary based on your save.
 - **Career Milestones tab** — summary pills, episode filter chips, collapsible episode folders with per-episode quips, and clickable evidence photos.
@@ -79,6 +80,13 @@ python3 -m http.server 8000
 - Current relationship route derived from save flags
 - Decision footprint chips and a written profile readout
 - Dialogue-choice count chart by episode
+
+### Trophy Case
+
+- All 36 official Dispatch achievements with earned, locked, and not-in-save states
+- Evidence for each confirmed state (story flags, career rank, hero progression, shift stats)
+- Filters for earned, locked, and unverifiable trophies
+- Clear marking of events the save cannot prove: timed hacking, community-choice percentages, single-call odds, and Steam/PSN sync
 
 ### Official Use Only
 

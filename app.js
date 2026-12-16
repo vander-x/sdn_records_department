@@ -1,8 +1,10 @@
     import { SavReader } from './gvas_parser/sav_reader.js';
     import { extractPlayerChoices, encodeChoiceIds, decodeChoiceIds } from './gvas_parser/choice_decoder.js';
+    import { extractGameplayData } from './gvas_parser/gameplay.js';
     import { stats_to_hash_map } from './gvas_parser/permalink_map.js';
     import { robertPersonality, HERO_ENDING_THRESHOLD, ANTIHERO_ENDING_THRESHOLD } from './gvas_parser/personality.js';
     import { player_journey } from './stats_catalog.js';
+    import { buildTrophies } from './trophy_logic.js';
 
     const uploadZone     = document.getElementById('uploadZone');
     const fileInput      = document.getElementById('fileInput');
@@ -64,6 +66,9 @@
 
     let allStats = {};
     let allChoices = [];
+    let allGameplay = null;
+    let currentTrophyData = null;
+    let trophyFilter = 'all';
     let selectedChoiceEpisode = 'all';
     let currentHrVerdicts = [];
     let currentVerdictIndex = 0;
@@ -175,7 +180,7 @@
         allChoices = [];
         variablesTable.innerHTML = '';
         varCount.textContent = '0';
-        for (const id of ['tab-career-milestones', 'tab-interpersonal', 'tab-profile-analysis']) {
+        for (const id of ['tab-career-milestones', 'tab-interpersonal', 'tab-profile-analysis', 'tab-trophy-case']) {
             const el = document.getElementById(id);
             if (el) el.innerHTML = '';
         }
@@ -217,7 +222,8 @@
         }
 
         const choices = await extractPlayerChoices(properties);
-        return { stats, choices };
+        const gameplay = extractGameplayData(properties);
+        return { stats, choices, gameplay };
     }
 
     async function processFile(file) {
@@ -238,7 +244,7 @@
         blinkLED(450);
 
         try {
-            const { stats, choices } = await parseSaveFile(file);
+            const { stats, choices, gameplay } = await parseSaveFile(file);
             compareSave = null;
             if (comparePanel) {
                 comparePanel.classList.add('d-none');
@@ -249,11 +255,14 @@
             fileInfoSection.classList.remove('d-none');
             allStats = stats;
             allChoices = choices;
+            allGameplay = gameplay;
+            trophyFilter = 'all';
             renderProfile(stats);
             resetStatsView();
             renderJourney(stats);
             renderChoices(choices);
             renderProfileAnalysis(stats, choices);
+            renderTrophies(stats, choices, gameplay);
         } catch (err) {
             showFatalError(err?.message || String(err));
         }
@@ -1673,6 +1682,57 @@
         updateWhatIf();
     }
 
+    function renderTrophyCase() {
+        const container = document.getElementById('tab-trophy-case');
+        if (!container || !currentTrophyData) return;
+        const { items, counts } = currentTrophyData;
+        const filterButton = (value, label, count) =>
+            `<button type="button" class="trophy-filter${trophyFilter === value ? ' active' : ''}" data-trophy-filter="${value}" aria-pressed="${trophyFilter === value}">${label} <span>${count}</span></button>`;
+        const statusLabels = { earned: 'EARNED', locked: 'LOCKED', unknown: 'NOT IN SAVE' };
+        const statusSymbols = { earned: '★', locked: '×', unknown: '?' };
+        const filtered = trophyFilter === 'all' ? items : items.filter(item => item.status === trophyFilter);
+        const cards = filtered.length
+            ? filtered.map(item => `<article class="trophy-card trophy-card--${item.status}" data-trophy-id="${escapeHtml(item.id)}">
+                <div class="trophy-medal" aria-hidden="true">${statusSymbols[item.status] ?? '?'}</div>
+                <div class="trophy-card-body">
+                    <div class="trophy-meta">
+                        <span class="trophy-category">${escapeHtml(item.category)}</span>
+                        <span class="trophy-status">${statusLabels[item.status] ?? 'UNKNOWN'}</span>
+                    </div>
+                    <h4 class="trophy-name">${escapeHtml(item.title)}</h4>
+                    <div class="trophy-requirement">${escapeHtml(item.requirement)}</div>
+                    <p class="trophy-evidence">${escapeHtml(item.reason)}</p>
+                </div>
+            </article>`).join('')
+            : '<div class="analysis-empty">No trophies in this filter.</div>';
+
+        container.innerHTML = `<div class="trophy-header">
+                <div class="trophy-header-copy">
+                    <div class="analysis-kicker">SDN Trophy Case // Achievement Audit</div>
+                    <h3 class="trophy-title">What the save can prove</h3>
+                    <p class="analysis-copy">Official Dispatch trophies checked locally against save fields. This is not a Steam or PSN sync; events the save does not record stay marked as not in save.</p>
+                </div>
+                <div class="trophy-summary" aria-label="Trophy summary">
+                    <div class="trophy-count trophy-count--earned"><strong>${counts.earned}</strong><span>Earned</span></div>
+                    <div class="trophy-count trophy-count--locked"><strong>${counts.locked}</strong><span>Locked</span></div>
+                    <div class="trophy-count trophy-count--unknown"><strong>${counts.unknown}</strong><span>Not in save</span></div>
+                </div>
+            </div>
+            <div class="trophy-filters" id="trophyFilters" role="group" aria-label="Filter trophies">
+                ${filterButton('all', 'All', counts.total)}
+                ${filterButton('earned', 'Earned', counts.earned)}
+                ${filterButton('locked', 'Locked', counts.locked)}
+                ${filterButton('unknown', 'Not in save', counts.unknown)}
+            </div>
+            <div class="trophy-grid" id="trophyGrid">${cards}</div>
+            <div class="trophy-footnote">Platinum requires all 35 other achievements. Community-choice trophies and timed gameplay events depend on live game state, so the save alone cannot confirm them.</div>`;
+    }
+
+    function renderTrophies(stats, choices, gameplay) {
+        currentTrophyData = buildTrophies({ stats, choices, gameplay });
+        renderTrophyCase();
+    }
+
     function resetToUpload() {
         fileInput.value = '';
         fileInfoSection.classList.add('d-none');
@@ -1684,7 +1744,7 @@
         if (showQte) showQte.checked = false;
         variablesTable.innerHTML = '';
         varCount.textContent = '0';
-        for (const id of ['tab-career-milestones', 'tab-interpersonal', 'tab-profile-analysis']) {
+        for (const id of ['tab-career-milestones', 'tab-interpersonal', 'tab-profile-analysis', 'tab-trophy-case']) {
             const el = document.getElementById(id);
             if (el) el.innerHTML = '';
         }
@@ -1702,6 +1762,9 @@
         closeLightbox();
         allStats = {};
         allChoices = [];
+        allGameplay = null;
+        currentTrophyData = null;
+        trophyFilter = 'all';
         selectedChoiceEpisode = 'all';
         currentHrVerdicts = [];
         currentVerdictIndex = 0;
@@ -1777,6 +1840,8 @@
 
         allStats = stats;
         allChoices = choices;
+        allGameplay = null;
+        trophyFilter = 'all';
         fileNameEl.textContent = 'permalink';
         fileSizeEl.textContent = '—';
         uploadZone.classList.add('d-none');
@@ -1787,6 +1852,7 @@
         renderJourney(stats);
         renderChoices(choices);
         renderProfileAnalysis(stats, choices);
+        renderTrophies(stats, choices, null);
     }
 
     loadFromPermalink();
@@ -2280,6 +2346,13 @@
             activateTab(next);
             next.focus();
         });
+    });
+
+    document.getElementById('tab-trophy-case')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-trophy-filter]');
+        if (!btn || !currentTrophyData) return;
+        trophyFilter = btn.dataset.trophyFilter;
+        renderTrophyCase();
     });
 
     initHeaderInteractions();

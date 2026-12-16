@@ -488,7 +488,9 @@ export class MapProperty {
                 currentKey = savReader.readBytes(16); // Typically a GUID
             } else if (this.key_type === "IntProperty") {
                 currentKey = savReader.readInt32();
-            } else if (["StrProperty", "NameProperty"].includes(this.key_type)) {
+            } else if (this.key_type === "ByteProperty") {
+                currentKey = savReader.readBytes(1)[0];
+            } else if (["StrProperty", "NameProperty", "EnumProperty"].includes(this.key_type)) {
                 currentKey = savReader.readString();
             } else {
                 throw new Error(`Key Type not implemented: ${this.key_type}`);
