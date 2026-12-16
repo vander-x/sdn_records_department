@@ -65,8 +65,8 @@ python3 -m http.server 8000
 ### Profile Analysis
 
 - Alignment card: Hero / Antihero totals, share, and a descriptive label
-- Mentor Score progress toward the 45-point hint threshold
-- Sweet Exit progress toward the 10-point Visi romance threshold
+- Mentor Score progress toward the 40-point Hero Visi condition from the game assets
+- Sweet Exit progress toward the 5-point Sweet Exit condition from the game assets
 - Current relationship route derived from save flags
 - Decision footprint chips and a written profile readout
 - Dialogue-choice count chart by episode

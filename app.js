@@ -34,6 +34,12 @@
     let allStats = {};
     let allChoices = [];
 
+    // Verified from game assets:
+    // Cond_Visi_Good_Calculation: Var_RobertMentorCounter >= 40.0
+    // Cond_Sweet_Exit_Available: Var_SweetExitCounter >= 5.0
+    const MENTOR_HERO_THRESHOLD = 40;
+    const SWEET_EXIT_THRESHOLD = 5;
+
     uploadZone.addEventListener('click', () => fileInput.click());
     uploadZone.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -185,7 +191,7 @@
             } else {
                 el.textContent = val;
                 if (elId === 'pf-mentor-count') {
-                    el.className = 'field-value ' + (val >= 45 ? 'field-stat-good' : 'field-stat-warn');
+                    el.className = 'field-value ' + (val >= MENTOR_HERO_THRESHOLD ? 'field-stat-good' : 'field-stat-warn');
                 } else {
                     el.className = 'field-value';
                 }
@@ -220,7 +226,7 @@
         if (sweetExitEl) {
             const val = stats['NV_SweetExitCounter'];
             sweetExitEl.textContent = val ?? '—';
-            sweetExitEl.className = 'field-value' + (val == null ? '' : val >= 10 ? ' field-stat-good' : ' field-stat-warn');
+            sweetExitEl.className = 'field-value' + (val == null ? '' : val >= SWEET_EXIT_THRESHOLD ? ' field-stat-good' : ' field-stat-warn');
         }
 
         const relEl = document.getElementById('pf-relationship');
@@ -257,6 +263,15 @@
             .trim();
     }
 
+    function visiGoodFinal(stats) {
+        const mentor = numberOrNull(stats['NV_RobertMentorCounter']);
+        const goodOverride = numberOrNull(stats['BV_Visi_Good_Override']) === 1;
+        const badOverride = numberOrNull(stats['BV_Visi_Bad_Override']) === 1;
+        if (mentor == null && !goodOverride && !badOverride) return null;
+        const calculation = mentor != null ? mentor >= MENTOR_HERO_THRESHOLD : false;
+        return (calculation || goodOverride) && !badOverride;
+    }
+
     function relationshipStatus(stats) {
         const hasRomanceData = [
             'BV_Chose Invisigal', 'BV_104 Kissed Blazer', 'BV_BackedOutBlazer',
@@ -264,26 +279,20 @@
         ].some(key => key in stats);
         if (!hasRomanceData) return null;
 
-        let bb = (stats["BV_Chose Invisigal"]? 
-                    0 
-                    : stats["BV_104 Kissed Blazer"]? 
-                        1
-                        : !(stats["BV_BackedOutBlazer"]));
-        let visi = ((stats["NV_SweetExitCounter"] >= 10) && stats["BV_Leaned In"]);
+        const choseInvisigal = numberOrNull(stats['BV_Chose Invisigal']);
+        const kissedMandy = numberOrNull(stats['BV_104 Kissed Blazer']);
+        const backedOut = numberOrNull(stats['BV_BackedOutBlazer']);
+        const leanedIn = numberOrNull(stats['BV_Leaned In']) === 1;
+        const visiGood = visiGoodFinal(stats);
 
-        if(bb && !visi){
-            return "Blonde Blazer (Mandy)";
-        }
-        if(!bb && visi){
-            return "Invisigal (Courtney)";
-        }
-        if(!bb && !visi){
-            return "None";
-        }
-        if(bb && visi){
-            return "Under HR Review";
-        }
+        const datedMandyNotBackedOut = choseInvisigal === 0 && backedOut === 0;
+        const blazerRoute = kissedMandy === 1 || datedMandyNotBackedOut;
+        const visiRoute = leanedIn && visiGood === true;
 
+        if (blazerRoute && visiRoute) return 'Under HR Review';
+        if (visiRoute) return 'Invisigal (Courtney)';
+        if (blazerRoute) return 'Blonde Blazer (Mandy)';
+        return 'None';
     }
 
     function renderStats(filter) {
@@ -305,6 +314,10 @@
 
     function resolveJourneyItems(stats) {
         function resolveCON(conKey) {
+            if (conKey === 'CON_VisiHero') {
+                const visiGood = visiGoodFinal(stats);
+                return visiGood == null ? null : (visiGood ? 1 : 0);
+            }
             for (const decisions of Object.values(player_journey)) {
                 const entry = decisions[conKey];
                 if (!entry) continue;
@@ -335,7 +348,11 @@
                 let resolved = null;
                 if (statKey.startsWith('CON_')) {
                     if (episode === 'Episode 8' && stats['BV_Save ZTeamer'] == null) continue;
-                    if (outcomes.type === 'relationship') {
+                    if (statKey === 'CON_VisiHero') {
+                        const visiGood = visiGoodFinal(stats);
+                        if (visiGood == null) continue;
+                        resolved = outcomes[visiGood ? 1 : 0] ?? null;
+                    } else if (outcomes.type === 'relationship') {
                         const status = relationshipStatus(stats);
                         if (!status) continue;
                         resolved = outcomes[status] ?? null;
@@ -347,7 +364,6 @@
                 } else {
                     const val = stats[statKey];
                     if (val == null) continue;
-                    if (statKey === 'BV_Leaned In' && (stats['NV_SweetExitCounter'] ?? 0) < 10) continue;
                     resolved = resolveOutcome(outcomes[val]);
                 }
                 const resolvedList = Array.isArray(resolved) ? resolved : [resolved];
@@ -593,21 +609,21 @@
 
         if (mentor == null) {
             insights.push('Mentor Score is not present in this save.');
-        } else if (mentor >= 45) {
-            insights.push(`Mentor Score ${mentor} meets the 45-point mark referenced by the game's Hero Visi hint.`);
+        } else if (mentor >= MENTOR_HERO_THRESHOLD) {
+            insights.push(`Mentor Score ${mentor} meets the ${MENTOR_HERO_THRESHOLD}-point condition for the Hero Visi outcome (Cond_Visi_Good_Calculation).`);
         } else {
-            const gap = 45 - mentor;
-            insights.push(`Mentor Score ${mentor} is ${gap} point${gap === 1 ? '' : 's'} below the 45-point mark referenced by the Hero Visi hint.`);
+            const gap = MENTOR_HERO_THRESHOLD - mentor;
+            insights.push(`Mentor Score ${mentor} is ${gap} point${gap === 1 ? '' : 's'} below the ${MENTOR_HERO_THRESHOLD}-point condition for the Hero Visi outcome (Cond_Visi_Good_Calculation).`);
         }
         if (visiOutcome) insights.push(`Resolved Visi outcome from your flags: ${visiOutcome}.`);
 
         if (sweet == null) {
             insights.push('Sweet Exit counter is not present in this save.');
-        } else if (sweet >= 10) {
-            insights.push(`Sweet Exit ${sweet} meets the 10-point threshold for Visi's romance path.`);
+        } else if (sweet >= SWEET_EXIT_THRESHOLD) {
+            insights.push(`Sweet Exit ${sweet} meets the ${SWEET_EXIT_THRESHOLD}-point condition for the Sweet Exit check (Cond_Sweet_Exit_Available).`);
         } else {
-            const gap = 10 - sweet;
-            insights.push(`Sweet Exit ${sweet} is ${gap} point${gap === 1 ? '' : 's'} short of the 10-point threshold for Visi's romance path.`);
+            const gap = SWEET_EXIT_THRESHOLD - sweet;
+            insights.push(`Sweet Exit ${sweet} is ${gap} point${gap === 1 ? '' : 's'} short of the ${SWEET_EXIT_THRESHOLD}-point condition for the Sweet Exit check (Cond_Sweet_Exit_Available).`);
         }
 
         if (relationship) insights.push(`Current relationship route: ${relationship}.`);
@@ -627,8 +643,8 @@
 
         return {
             alignment: { label: alignmentLabel, hero, antihero: anti, total: totalAlignment, heroShare },
-            mentor: { score: mentor, threshold: 45, meetsThreshold: mentor == null ? null : mentor >= 45 },
-            sweetExit: { score: sweet, threshold: 10, meetsThreshold: sweet == null ? null : sweet >= 10 },
+            mentor: { score: mentor, threshold: MENTOR_HERO_THRESHOLD, meetsThreshold: mentor == null ? null : mentor >= MENTOR_HERO_THRESHOLD },
+            sweetExit: { score: sweet, threshold: SWEET_EXIT_THRESHOLD, meetsThreshold: sweet == null ? null : sweet >= SWEET_EXIT_THRESHOLD },
             relationship,
             romanceSignals,
             visiOutcome,
@@ -707,8 +723,8 @@
             <div class="analysis-note">Fan-made readout computed from your save flags${summary.choices.narrative ? ' and narrative dialogue choices' : ''}. It describes this run; it is not an official ending predictor.</div>
             <div class="analysis-summary-strip">
                 <span class="analysis-summary-pill">${escapeHtml(alignment.label)}</span>
-                <span class="analysis-summary-pill">Mentor ${escapeHtml(String(mentor.score ?? '—'))}/45</span>
-                <span class="analysis-summary-pill">Sweet Exit ${escapeHtml(String(sweetExit.score ?? '—'))}/10</span>
+                <span class="analysis-summary-pill">Mentor ${escapeHtml(String(mentor.score ?? '—'))}/${mentor.threshold}</span>
+                <span class="analysis-summary-pill">Sweet Exit ${escapeHtml(String(sweetExit.score ?? '—'))}/${sweetExit.threshold}</span>
                 <span class="analysis-summary-pill">${escapeHtml(relationship ?? 'No romance route')}</span>
             </div>
             <div class="analysis-grid">
@@ -724,8 +740,8 @@
                 </article>
                 <article class="analysis-card">
                     <div class="analysis-kicker">Route gates</div>
-                    ${renderMeterRow('Mentor Score', mentor.score, mentor.threshold, '45+ is referenced by the Hero Visi hint')}
-                    ${renderMeterRow('Sweet Exit', sweetExit.score, sweetExit.threshold, '10+ is the Visi romance threshold')}
+                    ${renderMeterRow('Mentor Score', mentor.score, mentor.threshold, '40+ is the game condition for the Hero Visi outcome')}
+                    ${renderMeterRow('Sweet Exit', sweetExit.score, sweetExit.threshold, '5+ is the game condition for the Sweet Exit check')}
                     ${visiOutcome ? `<div class="analysis-callout"><strong>Resolved Visi outcome:</strong> ${escapeHtml(visiOutcome)}</div>` : ''}
                 </article>
                 <article class="analysis-card">

@@ -420,7 +420,7 @@ export const player_journey = {
         },
         'CON_VisiHero' : {
             "stat" : "NV_RobertMentorCounter",
-            "threshold" : 45,
+            "threshold" : 40, // verified: Cond_Visi_Good_Calculation compares >= 40.0
             1: {
                 'title': 'Successfully mentored Visi towards the path of a hero',
                 'category': 'career',

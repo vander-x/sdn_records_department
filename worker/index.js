@@ -29,8 +29,9 @@ function esc(str) {
 }
 
 function relationshipStatus(stats) {
-    const bb   = stats['BV_104 Kissed Blazer'] && !stats['BV_BackedOutBlazer'];
-    const visi = (stats['NV_SweetExitCounter'] >= 10) && stats['BV_Leaned In'];
+    const bb = stats['BV_104 Kissed Blazer'] || (!stats['BV_Chose Invisigal'] && !stats['BV_BackedOutBlazer']);
+    const visiGood = (((stats['NV_RobertMentorCounter'] ?? 0) >= 40) || !!stats['BV_Visi_Good_Override']) && !stats['BV_Visi_Bad_Override'];
+    const visi = visiGood && stats['BV_Leaned In'];
     if (bb && visi) return 'Under HR Review';
     if (bb)         return 'Blonde Blazer (Mandy)';
     if (visi)       return 'Invisigal (Courtney)';
