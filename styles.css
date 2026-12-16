@@ -1386,11 +1386,9 @@
 }
 
 body {
-    background:
-        radial-gradient(circle at 16% 10%, rgba(45, 226, 255, 0.22), transparent 30%),
-        radial-gradient(circle at 86% 6%, rgba(255, 210, 63, 0.18), transparent 26%),
-        repeating-linear-gradient(135deg, transparent 0 30px, rgba(45, 226, 255, 0.045) 30px 42px),
-        #07131f;
+    background-color: #28524e;
+    background-image: repeating-linear-gradient(135deg, transparent 0 30px, rgba(45, 226, 255, 0.045) 30px 42px);
+    background-attachment: fixed;
     color: #e8f6ff;
 }
 
@@ -1683,7 +1681,7 @@ body::after {
 
 .paper-records {
     padding: 0 18px 20px;
-    background: #dff4e6;
+    background: rgba(255, 255, 255, 0.25);
 }
 
 .paper-records-header {
