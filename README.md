@@ -13,8 +13,8 @@ Built for players who want to check their run before the next episode, plan a re
    - **Windows:** `%LOCALAPPDATA%\Dispatch\Saved\SaveGames\`
    - **Steam / Linux / Proton:** `<SteamLibrary>/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames/`
 3. Drop **`SaveSlot0.sav`** (or `SaveSlot1.sav`–`SaveSlot3.sav`) into the floppy drive.
-4. Browse your **Career Milestones**, **Interpersonal** stats, and **Dialogue Choices** by episode.
-5. Optional: press **Link** to copy a shareable permalink of your tracked stats.
+4. Browse **Career Milestones**, **Interpersonal**, **Profile Analysis**, and **Dialogue Choices** by episode.
+5. Optional: press **Link** to copy a shareable permalink (stats + choice IDs), or **Export** to download a JSON profile report.
 
 Run it locally with any static server:
 
@@ -26,13 +26,16 @@ python3 -m http.server 8000
 ## Why Use This Dispatch Save Tool?
 
 - **All 8 episodes covered** — career and relationship milestones plus a dedicated **Dialogue Choices** tab with your picked options grouped by episode, including the often-missing **Episode 6**.
+- **Profile Analysis** — a fan-made readout derived from your save: alignment label (Hero vs Antihero), Mentor Score and Sweet Exit threshold meters, relationship route, decision chips, written profile insights, and a dialogue-footprint chart by episode.
+- **Searchable dialogue choices** — filter options by text/episode, optionally reveal QTE placeholder entries, and show a clear fallback for unknown option IDs.
 - **Reads real Dispatch saves** — parses Unreal Engine 4.27 GVAS `.sav` files directly, including `SceneSnapshots` and `GlobalDataSection`.
-- **No upload, no server, no telemetry on your save** — file parsing happens locally in your browser with JavaScript.
+- **No upload, no server, no analytics script** — file parsing happens locally in your browser with JavaScript; there are no external font or analytics requests.
 - **No installation** — it is a static front-end; no executable, no DLLs, no Unreal Editor required.
 - **Useful numbers, not just raw flags** — Mentor Score, Hero / Antihero, Sweet Exit, terminations, new hires, and relationship status are calculated automatically.
 - **Choice decoding** — `CHOICE_...` records are matched against the option catalog and shown as readable dialogue text. QTE placeholder entries (`SUCCESS`, `Untitled Sequence`, etc.) are skipped for a cleaner list.
-- **Mobile-friendly** — responsive layout works on desktop and phones.
-- **Shareable stat links** — the Link button compresses your tracked stats into a URL-safe permalink. It does **not** include your save file or dialogue choice list.
+- **Mobile-friendly and keyboard accessible** — responsive layout, focusable upload/drop zone, ARIA tabs with arrow-key navigation, and labelled controls.
+- **Shareable links and JSON export** — the Link button compresses tracked stats and choice IDs into a URL-safe permalink; Export downloads your stats, choices, and profile analysis as JSON. Neither shares your save file.
+- **Installable / offline ready** — includes a web app manifest and service worker (network-first with cache fallback).
 - **Free and open source** — released under the MIT License; original upstream code by russiancatfood was published under the Unlicense, and the choice text catalog derived from `earlyboot/dispatch-playerstats` is MIT (see `THIRD_PARTY_NOTICES.md`).
 
 ## What It Shows
@@ -58,6 +61,15 @@ python3 -m http.server 8000
 - Readable option text instead of raw GUIDs
 - Covers Episode 6, which is absent from the milestone-only catalog
 - Duplicate QTE/placeholder strings are filtered out
+
+### Profile Analysis
+
+- Alignment card: Hero / Antihero totals, share, and a descriptive label
+- Mentor Score progress toward the 45-point hint threshold
+- Sweet Exit progress toward the 10-point Visi romance threshold
+- Current relationship route derived from save flags
+- Decision footprint chips and a written profile readout
+- Dialogue-choice count chart by episode
 
 ### Official Use Only
 
@@ -98,7 +110,7 @@ No. This is a read-only viewer and analyzer. It does not write back to `.sav` fi
 
 ### Does the permalink upload my save?
 
-No. The Link button encodes only the tracked numeric/boolean stats into a URL. It does not include the save file or the dialogue choice list.
+No. The Link button encodes tracked numeric/boolean stats plus compact choice IDs into the URL. It does not include the save file, and the page has no backend or analytics script. Export downloads a local JSON report instead.
 
 ### Which game version does it support?
 
@@ -111,13 +123,16 @@ No. This is an unofficial fan project with no connection to AdHoc Studio.
 ## Project Layout
 
 ```text
-index.html                  Single-page front-end UI
+index.html                  App shell, upload UI, and accessible tabs
+app.js                      Save loading, rendering, profile analysis, export/permalink
+styles.css                  Retro personnel-file UI styles
 gvas_parser/sav_reader.js   Unreal GVAS .sav reader
 gvas_parser/sav_properties.js
-gvas_parser/choice_decoder.js  CHOICE_ option decoding
+gvas_parser/choice_decoder.js  CHOICE_ option decoding and compact choice permalinks
 gvas_parser/permalink_map.js
 choice_catalog.js           Option GUID → dialogue text catalog (MIT, see notices)
 stats_catalog.js            Milestone and outcome definitions
+manifest.webmanifest / sw.js  PWA manifest and offline cache
 THIRD_PARTY_NOTICES.md      Upstream and third-party license notices
 assets/img/                 UI images and milestone screenshots
 ```

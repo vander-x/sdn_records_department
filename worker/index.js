@@ -81,7 +81,7 @@ export default {
         const title = esc('R. Robertson III — SDN Records Department');
         const desc  = esc(buildDescription(stats));
         const href  = esc(url.toString());
-        const img   = esc(`${url.origin}/assets/img/rob.jpg`);
+        const img   = esc(`${url.origin}/assets/img/rob.webp`);
 
         const tags = [
             `<meta property="og:type"        content="website">`,
