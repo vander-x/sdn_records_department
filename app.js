@@ -453,8 +453,19 @@
             ? '—'
             : (waterboy ? 'Waterboy hired. The water cooler finally has a mascot.' : 'Phenomaman hired. The ego-to-hero ratio is under audit.'));
 
+        const choseInvisigal = numberOrNull(stats['BV_Chose Invisigal']);
+        const kissedBlazer = numberOrNull(stats['BV_104 Kissed Blazer']) === 1;
+        const backedOutBlazer = numberOrNull(stats['BV_BackedOutBlazer']) === 1;
+        let mandyNote = 'You picked Mandy — HR calls it “networking”; the cape calls it “a plus-one.”';
+        if (choseInvisigal === 0 && kissedBlazer && !backedOutBlazer) {
+            mandyNote = 'You chose Mandy over Visi and kissed her — HR calls it “networking”; your review calls it “a pattern.”';
+        } else if (choseInvisigal === 0 && !backedOutBlazer) {
+            mandyNote = 'You chose Mandy over Visi and didn’t back out — HR calls it “networking”; Mandy calls it “finally.”';
+        } else if (kissedBlazer && backedOutBlazer) {
+            mandyNote = 'You kissed Mandy, then pumped the brakes — HR calls that “mixed signals with excellent documentation.”';
+        }
         const relNotes = {
-            'Blonde Blazer (Mandy)': 'Mandy route: dinner dates, cape privileges, and an HR form labeled “networking.”',
+            'Blonde Blazer (Mandy)': mandyNote,
             'Invisigal (Courtney)': 'Invisigal route: stolen glances, risky plans, and an alarming amount of teamwork.',
             'Under HR Review': 'Mandy + Invisigal: two hearts, two case files, zero approved boundaries.',
             'None': 'No active route. The job remains the only approved attachment.',
