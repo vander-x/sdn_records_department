@@ -239,7 +239,7 @@ try {
     if (!state.persona || state.persona.includes('?')) throw new Error(`Bad persona code: ${state.persona}`);
     if (state.defaultChoices < 1) throw new Error('No dialogue choices rendered');
     if (state.plannerCards < 400 || state.pickedCards < 1) throw new Error(`Planner incomplete: ${state.plannerCards}/${state.pickedCards}`);
-    if (!state.guardedTitles.every(title => /Episódio (1|2)\b/.test(title))) throw new Error(`Spoiler guard leaked: ${state.guardedTitles.join(', ')}`);
+    if (!state.guardedTitles.every(title => /^(Episode|Episódio) (1|2)\b/.test(title))) throw new Error(`Spoiler guard leaked: ${state.guardedTitles.join(', ')}`);
     if (state.png.clicked !== 'dispatch-profile-card.png' || state.png.size < 1000) throw new Error(`PNG export failed: ${JSON.stringify(state.png)}`);
     if (state.lang !== 'pt-BR' || state.ptTab !== 'Troféus') throw new Error('PT-BR toggle failed');
     if (state.ptSelector.buttons.length !== 2 || !state.ptSelector.buttons.every(btn => btn.hasFlag)) throw new Error('Language selector missing flag options');
