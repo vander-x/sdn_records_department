@@ -373,7 +373,12 @@
         /* ── PERMALINK POPUP ─────────────────────────────── */
         .permalink-wrap {
             position: relative;
+            display: flex;
             margin-right: 8px;
+        }
+
+        .permalink-wrap .btn-eject {
+            align-self: stretch;
         }
 
         .permalink-popup {
@@ -1864,6 +1869,8 @@ body::after {
 .folder-topbar {
     gap: 10px;
     padding-bottom: 10px;
+    flex-wrap: wrap;
+    align-items: stretch;
 }
 
 .btn-eject {
