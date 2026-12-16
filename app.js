@@ -447,17 +447,17 @@
         const invisigalGone = stats["BV_She's gone"] === 1;
         setText('pf-termination-note', cutSonar == null && stats["BV_She's gone"] == null
             ? '—'
-            : `Workforce reduced${invisigalGone ? ' · Invisigal included' : ''}. HR made a spreadsheet.`);
+            : `Staffing update filed${invisigalGone ? ' · Invisigal included' : ''}. The org chart has been notified.`);
         const waterboy = numberOrNull(stats['BV_Chose Waterboy']);
         setText('pf-hire-note', waterboy == null
             ? '—'
-            : (waterboy ? 'Hydration levels up. Paperwork unchanged.' : 'Ego-to-hero ratio under audit.'));
+            : (waterboy ? 'Waterboy hired. The water cooler finally has a mascot.' : 'Phenomaman hired. The ego-to-hero ratio is under audit.'));
 
         const relNotes = {
-            'Blonde Blazer (Mandy)': 'Mandy route: dinner dates, cape jokes, and paperwork filed under “networking.”',
-            'Invisigal (Courtney)': 'Invisigal route: stolen glances, risky plans, and HR’s favorite proximity report.',
-            'Under HR Review': 'Mandy + Invisigal: two hearts, two HR case numbers.',
-            'None': 'No active romance route. Married to the paperwork.',
+            'Blonde Blazer (Mandy)': 'Mandy route: dinner dates, cape privileges, and an HR form labeled “networking.”',
+            'Invisigal (Courtney)': 'Invisigal route: stolen glances, risky plans, and an alarming amount of teamwork.',
+            'Under HR Review': 'Mandy + Invisigal: two hearts, two case files, zero approved boundaries.',
+            'None': 'No active route. The job remains the only approved attachment.',
             'Unknown': 'No relationship data.',
         };
         setText('pf-relationship-note', relNotes[relationship] ?? relNotes.Unknown);
@@ -592,7 +592,7 @@
         if (sortValueIcon) sortValueIcon.textContent = statsSortKey === 'value' ? (statsSortDir === 1 ? '↑' : '↓') : '';
 
         if (!entries.length) {
-            variablesTable.innerHTML = '<tr><td colspan="2" class="stats-empty">No records found. The shredder must have gotten to it.</td></tr>';
+            variablesTable.innerHTML = '<tr><td colspan="2" class="stats-empty">No records match. Try a less creative filter.</td></tr>';
             return;
         }
 
@@ -654,7 +654,7 @@
 
     async function copyStatRow(row) {
         const ok = await copyText(`${row.dataset.stat} = ${row.dataset.value}`);
-        showToast(ok ? `Copied “${sanitizeName(row.dataset.stat)}”. HR will deny everything.` : 'Clipboard blocked. Copy it manually, like it is 2009.');
+        showToast(ok ? `Copied “${sanitizeName(row.dataset.stat)}”. HR will neither confirm nor deny.` : 'Clipboard blocked. Copy it manually, like it is 2009.');
     }
 
     variablesTable?.addEventListener('click', (e) => {
@@ -742,12 +742,12 @@
     const EPISODE_QUIPS = {
         'Episode 1': 'The goon has filed a complaint.',
         'Episode 2': 'Royd’s fist bump remains legally binding.',
-        'Episode 3': 'HR denies everything.',
+        'Episode 3': 'Statistically, this episode never happened.',
         'Episode 4': 'Dinner was a business expense, allegedly.',
         'Episode 5': 'Secrets revealed. Snacks provided.',
-        'Episode 6': 'The shift nobody remembers in the paperwork.',
+        'Episode 6': 'The shift nobody remembers, including the cameras.',
         'Episode 7': 'Someone get the mop and the lawyer.',
-        'Episode 8': 'The finale, and a lot of paperwork.',
+        'Episode 8': 'The finale, plus enough red tape to gift-wrap the city.',
     };
 
     function episodeNumber(label) {
@@ -789,7 +789,7 @@
             <div class="journey-summary">
                 <span class="journey-summary-pill">${careerCount} career</span>
                 ${romanticCount ? `<button type="button" class="journey-summary-pill journey-summary-link" data-jump-tab="interpersonal">♥ ${romanticCount} romantic → Interpersonal</button>` : ''}
-                <span class="journey-summary-quip">${items.length ? 'Filing complete. HR has opinions.' : 'No career milestones found. Suspicious.'}</span>
+                <span class="journey-summary-quip">${items.length ? 'Records pulled. HR has opinions.' : 'No career milestones found. The archive is oddly tidy.'}</span>
             </div>
             <div class="journey-filter-row" role="group" aria-label="Filter milestones by episode">
                 <button type="button" class="choice-episode-btn${milestoneEpisodeFilter === 'all' ? ' active' : ''}" data-milestone-episode="all" aria-pressed="${milestoneEpisodeFilter === 'all'}">All</button>
@@ -801,15 +801,15 @@
         </div>`;
 
         if (!items.length) {
-            return void (el.innerHTML = html + '<div class="journey-empty">No records found. Someone in filing is getting fired.</div></div>');
+            return void (el.innerHTML = html + '<div class="journey-empty">No career records on file. Someone filed them under “later.”</div></div>');
         }
 
         const filtered = items.filter(item => milestoneEpisodeFilter === 'all' || item.episode === milestoneEpisodeFilter);
         if (!filtered.length) {
-            return void (el.innerHTML = html + '<div class="journey-empty">No records found for that filter. The shredder must have gotten to it.</div></div>');
+            return void (el.innerHTML = html + '<div class="journey-empty">Nothing for that filter. The archivist is stalling.</div></div>');
         }
 
-        html += '<div class="journey-hint">Click a milestone to enlarge the evidence photo. Click an episode header to fold the paperwork.</div>';
+        html += '<div class="journey-hint">Click a milestone to enlarge the evidence photo. Click an episode header to collapse the case.</div>';
 
         for (const episode of episodes) {
             const episodeItems = filtered.filter(item => item.episode === episode);
@@ -836,10 +836,10 @@
         const route = romanceRouteDetails(allStats);
         const status = route.status;
         const quips = {
-            'Blonde Blazer (Mandy)': 'Current route: Mandy. You mixed business with pleasure and filed it under “networking.”',
-            'Invisigal (Courtney)': 'Current route: Invisigal (Courtney). HR has updated the “workplace proximity” risk assessment.',
-            'Under HR Review': 'Both routes active. HR has opened a folder, a second folder, and a crisis hotline.',
-            'None': 'You are married to the job. The job has not consented.',
+            'Blonde Blazer (Mandy)': 'Current route: Mandy. Dinner, cape jokes, and a questionable amount of eye contact.',
+            'Invisigal (Courtney)': 'Current route: Invisigal (Courtney). The proximity log has its own tab now.',
+            'Under HR Review': 'Both routes active. HR has opened a second folder and a quiet room.',
+            'None': 'No route detected. HR suggests interests outside the building.',
         };
         const portraitWrap = (src, alt, active) => `<span class="romance-portrait-wrap"><img class="romance-portrait${active ? '' : ' romance-portrait--muted'}" src="${src}" alt="${alt}"><span class="romance-heart${active ? '' : ' romance-heart--muted'}" aria-hidden="true">${active ? '💖' : '♡'}</span></span>`;
         let portraits = '';
@@ -857,7 +857,7 @@
             <div class="romance-banner-copy">
                 <div class="analysis-kicker">Active romance route</div>
                 <div class="romance-status">${escapeHtml(status ?? 'Unknown')}</div>
-                <p class="romance-quip">${escapeHtml(status ? (quips[status] ?? 'HR has questions.') : 'No romance flags in this save. Either you’re mysterious or the file is shy.')}</p>
+                <p class="romance-quip">${escapeHtml(status ? (quips[status] ?? 'HR is taking notes.') : 'No romance flags in this save. Either you’re mysterious or the file is shy.')}</p>
             </div>
         </div>
         <div class="romance-diagnostic">
@@ -869,7 +869,7 @@
 
         const romanticItems = currentJourneyItems.filter(item => item.category === 'romantic');
         if (!romanticItems.length) {
-            html += '<div class="journey-empty">No romantic milestones found. The file is suspiciously drama-free.</div></div>';
+            html += '<div class="journey-empty">No romantic milestones found. Refreshingly drama-free.</div></div>';
             el.innerHTML = html;
             return;
         }
@@ -919,6 +919,17 @@
     function cleanChoiceText(value) {
         return String(value).replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim();
     }
+
+    const MISSING_CONTEXT_LINES = [
+        'No preceding line logged. HR assumes it was awkward.',
+        'The transcript starts here. HR blames the editor.',
+        'No prior line in the log. Use your imagination.',
+        'Preceding line missing. The scene still happened.',
+        'Line not recorded. HR has stopped investigating.',
+        'The tape starts mid-scene. Context: vibes.',
+        'No earlier line on file. HR suggests reading between them.',
+        'The dialogue log skips ahead. Try to keep up.',
+    ];
 
     function formatSpeaker(speaker) {
         return String(speaker || 'SDN TRANSCRIPT').replace(/\s*\(CONT[’']?D\)/i, '').trim();
@@ -1047,6 +1058,12 @@
             if (!byEpisode.has(choice.episode)) byEpisode.set(choice.episode, []);
             byEpisode.get(choice.episode).push(choice);
         }
+        const missingOrder = new Map();
+        let missingSeq = 0;
+        for (const choice of allChoices) {
+            const isPlaceholder = choice.text != null && CHOICE_PLACEHOLDERS.has(choice.text);
+            if (!choice.context && !isPlaceholder) missingOrder.set(choice, missingSeq++);
+        }
 
         const episodes = [...byEpisode.keys()].sort((a, b) => {
             if (sortMode === 'rarest') {
@@ -1083,7 +1100,7 @@
                     } else {
                         contextHtml = `<div class="choice-transcript choice-transcript--missing">
                             <span class="choice-scene-tag">${escapeHtml(scene || `EP ${choice.episode}`)}</span>
-                            <span class="choice-context-text">No preceding line logged. HR assumes it was awkward.</span>
+                            <span class="choice-context-text">${escapeHtml(MISSING_CONTEXT_LINES[(missingOrder.get(choice) ?? 0) % MISSING_CONTEXT_LINES.length])}</span>
                         </div>`;
                     }
                 }
@@ -1103,7 +1120,7 @@
             html += '</ul>';
         }
         if (!episodes.length) {
-            html += `<div class="journey-empty">${allChoices.length ? 'No choices match. Even the interns are confused.' : 'No dialogue choices found. Suspiciously quiet.'}</div>`;
+            html += `<div class="journey-empty">${allChoices.length ? 'No choices match. Even the interns are confused.' : 'No dialogue choices found. Quiet in a way HR does not like.'}</div>`;
         }
         html += '</div>';
         choicesList.innerHTML = html;
@@ -1351,7 +1368,7 @@
         if (alignment.key === 'unknown' || alignment.heroShare == null) {
             lines.push('HR could not locate your Hero/Antihero counters. We are choosing to interpret that as mysterious.');
         } else if (alignment.key === 'true-hero') {
-            lines.push(`Hero ${hero}, Antihero ${anti}. True Hero ending. You actually read the handbook. HR is suspicious, but charmed.`);
+            lines.push(`Hero ${hero}, Antihero ${anti}. True Hero ending. You actually read the handbook. HR has concerns, but remains charmed.`);
         } else if (alignment.key === 'antihero') {
             lines.push(`Hero ${hero}, Antihero ${anti}. Antihero ending: didn't always take the moral high ground, but mostly meant well. HR has notes and a group chat.`);
         } else {
@@ -1368,13 +1385,13 @@
             }
         }
         if (relationship === 'Blonde Blazer (Mandy)') {
-            lines.push('Romance route: Mandy. You chose the emotionally stable option. Suspicious.');
+            lines.push('Romance route: Mandy. You chose the emotionally stable option. HR is watching this arc.');
         } else if (relationship === 'Invisigal (Courtney)') {
-            lines.push('Romance route: Courtney. HR has added “workplace proximity” to the risk register.');
+            lines.push('Romance route: Courtney. HR has added a buddy system to the night shift.');
         } else if (relationship === 'Under HR Review') {
-            lines.push('Both romance flags active. HR has opened a folder, a second folder, and a crisis hotline.');
+            lines.push('Both romance flags active. HR has escalated this to a committee that does not exist.');
         } else if (relationship === 'None') {
-            lines.push('No active romance route. You are married to the job. The job did not consent.');
+            lines.push('No active romance route. You are dating the job; the job asked for space.');
         }
         if (visiOutcome && /hero/i.test(visiOutcome)) {
             lines.push('Visi ended up a hero. Your mentor score is doing a lot of heavy lifting.');
@@ -1383,7 +1400,7 @@
         if (team.newHire === 'Waterboy') lines.push('You hired Waterboy. Hydration matters. So does a background check.');
         if (team.newHire === 'Phenomaman') lines.push('You hired Phenomaman. The ego-to-hero ratio is under audit.');
         if (team.revealedIdentity) lines.push('You revealed your identity to the whole Z-Team. The mask budget just dropped to zero.');
-        if (team.savedZTeamer === false) lines.push('You let the Z-Teamer go to the authorities. The paperwork was immaculate.');
+        if (team.savedZTeamer === false) lines.push('You let the Z-Teamer go to the authorities. The forms were immaculate.');
         if (behavior.impulse.total && behavior.impulse.done.length >= 4) {
             lines.push(`${behavior.impulse.done.length}/${behavior.impulse.total} “heat of the moment” calls. Legal has framed the incident reports.`);
         }
@@ -1442,14 +1459,14 @@
         if (ultraRare > 0) {
             lines.push(`You made ${ultraRare} pick${ultraRare === 1 ? '' : 's'} chosen by 5% or fewer of players. The focus group has asked for a restraining order.`);
         } else if (rare > 0) {
-            lines.push(`${rare} of your picks sit at 10% or below. Contrarian, but with paperwork.`);
+            lines.push(`${rare} of your picks sit at 10% or below. Contrarian, but with a very tidy paper trail.`);
         }
         if (avg <= 10) {
             lines.push(`Average pick rate: ${avg}%. You treat “popular” like a warning label.`);
         } else if (avg >= 45) {
             lines.push(`Average pick rate: ${avg}%. You are the voice of the people, which explains the committee meetings.`);
         } else {
-            lines.push(`Average pick rate: ${avg}%. Balanced enough to survive a focus group; rare enough to worry HR.`);
+            lines.push(`Average pick rate: ${avg}%. Balanced enough to blend in; rare enough to need an alibi.`);
         }
         return lines;
     }
@@ -1474,7 +1491,7 @@
         const roasts = buildRarityRoasts(choices);
         return `<article class="analysis-card analysis-card--wide rarest-card" id="rarestCard">
             <div class="analysis-kicker">Rarest picks &amp; HR roasts</div>
-            <p class="analysis-copy">Lowest global pick rates among your recorded dialogue choices (static snapshot). Fewer players went here — HR took notes.</p>
+            <p class="analysis-copy">Lowest global pick rates in your transcript (static snapshot). These rooms were quiet for a reason.</p>
             <div class="rarest-grid">
                 <ol class="rarest-list">${rows}</ol>
                 <ul class="analysis-insights rarest-roasts">${roasts.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
@@ -1864,7 +1881,7 @@
     async function processCompareFile(file) {
         if (!file) return;
         if (!file.name.toLowerCase().endsWith('.sav')) {
-            showToast('Compare needs a Dispatch .sav file. HR rejects everything else.');
+            showToast('Compare needs a Dispatch .sav file. Try one with fewer mysteries.');
             return;
         }
         if (file.size > 50 * 1024 * 1024) {
@@ -1926,7 +1943,7 @@
             <div class="compare-grid">
                 <div>
                     <div class="analysis-kicker">Changed stats</div>
-                    ${changedStats.length ? `<div class="table-scroll"><table class="compare-table"><thead><tr><th>Stat</th><th>Current</th><th>Other</th></tr></thead><tbody>${statRows}</tbody></table></div>` : '<div class="analysis-empty">No stat differences. Suspiciously consistent.</div>'}
+                    ${changedStats.length ? `<div class="table-scroll"><table class="compare-table"><thead><tr><th>Stat</th><th>Current</th><th>Other</th></tr></thead><tbody>${statRows}</tbody></table></div>` : '<div class="analysis-empty">No stat differences. Eerily consistent.</div>'}
                 </div>
                 <div>
                     <div class="analysis-kicker">Only in ${escapeHtml(compareSave.fileName)}</div>
@@ -1952,7 +1969,7 @@
                     : `Mentor Score ${mentor.score}/${mentor.threshold}. HR recommends reading a leadership book, or at least holding one.`);
             }
             if (relationship) lines.push(`Romance desk: ${relationship}. Please update your emergency contact and your therapist.`);
-            if (team.newHire === 'Waterboy') lines.push('Waterboy hired. Hydration up 400%; paperwork unchanged.');
+            if (team.newHire === 'Waterboy') lines.push('Waterboy hired. Hydration up 400%; water cooler profits soar.');
             if (team.invisigalGone) lines.push('Invisigal cut from Z-Team. The break room has never been quieter.');
             if (choices.narrative > 0) lines.push(`${choices.narrative} dialogue choices logged. Witnesses describe the conversation as “a lot.”`);
         }
@@ -1986,7 +2003,7 @@
     function showRandomHrMemo() {
         const pool = [
             'HR MEMO: Your file has been reviewed. Legally we saw nothing. Spiritually we saw everything.',
-            'HR MEMO: Reminder — “it was in the heat of the moment” is not a recognized legal defense.',
+            'HR MEMO: “The save file made me do it” is not a defense in any jurisdiction.',
             'HR MEMO: The coffee machine is a shared resource. So is your dignity.',
             'HR MEMO: Please stop replying-all to the Z-Team thread. We know you did it.',
             'HR MEMO: Your performance review is scheduled. Bring proof, or at least a plausible story.',

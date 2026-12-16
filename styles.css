@@ -374,7 +374,7 @@
         .permalink-wrap {
             position: relative;
             display: flex;
-            margin-right: 8px;
+            margin-right: 0;
         }
 
         .permalink-wrap .btn-eject {
