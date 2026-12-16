@@ -32,7 +32,7 @@ python3 -m http.server 8000
 - **Career Milestones tab** — summary pills, episode filter chips, collapsible episode folders with per-episode quips, and clickable evidence photos.
 - **Interpersonal tab** — active romance route banner with portraits and an HR quip, Mandy/Visi route diagnostics, Sweet Exit and Leaned In flags, plus clickable romantic milestone exhibits.
 - **Official Use Only tab** — searchable raw stat table with type filter chips (All / Flags / Numbers / Non-zero), sortable Name/Value columns, type badges, and click-to-copy stat rows.
-- **Searchable dialogue choices** — filter options by text or episode chips, optionally reveal QTE placeholder entries, and show a clear fallback for unknown option IDs.
+- **Context-rich dialogue choices** — every picked option is shown with the speaker and preceding line from the dialogue data when available, plus scene fallback for missing transcript lines; includes a transcript-coverage summary, context toggle, search across choice/speaker/context, episode chips, optional QTE placeholders, and unknown-ID fallback.
 - **Reads real Dispatch saves** — parses Unreal Engine 4.27 GVAS `.sav` files directly, including `SceneSnapshots` and `GlobalDataSection`.
 - **No upload, no server, no analytics script** — file parsing happens locally in your browser with JavaScript; there are no external font or analytics requests.
 - **No installation** — it is a static front-end; no executable, no DLLs, no Unreal Editor required.

@@ -2664,3 +2664,122 @@ body.lightbox-open { overflow: hidden; }
     .romance-banner { align-items: flex-start; }
     .romance-portrait { width: 44px; height: 44px; }
 }
+
+/* ── DIALOGUE CHOICES CONTEXT ───────────────────────── */
+.choice-context-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px 24px;
+    background: #fff3b0;
+    border-bottom: 2px solid #000;
+    color: #3b2a15;
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.choice-context-summary strong { color: #17110a; }
+
+.choice-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.choice-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: stretch;
+    padding: 10px 12px;
+    background: #fffdf6;
+    border: 2px solid #000;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.28);
+}
+
+.choice-card--compact { grid-template-columns: 1fr; }
+.choice-card--unknown { border-color: #8b0000; }
+
+.choice-transcript {
+    padding: 8px 10px;
+    background: #f3e3bd;
+    border: 2px solid #000;
+}
+
+.choice-transcript--missing { background: #fff3b0; }
+
+.choice-speaker {
+    display: inline-block;
+    margin-bottom: 5px;
+    padding: 2px 7px;
+    background: var(--game-red);
+    color: #fff;
+    border: 1px solid #000;
+    font-family: var(--display);
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.choice-scene-tag {
+    display: inline-block;
+    margin-bottom: 5px;
+    padding: 2px 6px;
+    background: var(--game-yellow);
+    color: #17110a;
+    border: 1px solid #000;
+    font-family: var(--display);
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+}
+
+.choice-context-text {
+    display: block;
+    margin: 0;
+    color: #2f2418;
+    font-size: 11px;
+    font-style: italic;
+    line-height: 1.45;
+}
+
+.choice-picked {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 10px;
+    background: #fff;
+    border: 2px solid #000;
+}
+
+.choice-picked-label {
+    align-self: flex-start;
+    padding: 2px 6px;
+    background: var(--game-cyan);
+    color: #17110a;
+    border: 1px solid #000;
+    font-family: var(--display);
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.choice-picked-text {
+    color: #17110a;
+    font-family: var(--display);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.5;
+}
+
+@media (max-width: 620px) {
+    .choice-context-summary { padding: 8px 12px; }
+    .choice-card { grid-template-columns: 1fr; padding: 8px; }
+    .choice-picked-text { font-size: 10px; letter-spacing: 0.05em; }
+}

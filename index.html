@@ -283,11 +283,13 @@
 
                     <div class="paper-tab-content" id="tab-dialogue-choices" role="tabpanel" aria-labelledby="tab-btn-dialogue-choices">
                         <div class="choice-toolbar">
-                            <input type="search" id="choiceSearch" placeholder="Filter dialogue choices..." aria-label="Filter dialogue choices" autocomplete="off">
+                            <input type="search" id="choiceSearch" placeholder="Search choice, speaker, or context..." aria-label="Filter dialogue choices" autocomplete="off">
+                            <label class="choice-toggle"><input type="checkbox" id="showContext" checked> Show context</label>
                             <label class="choice-toggle"><input type="checkbox" id="showQte"> Show QTE placeholders</label>
                             <span class="choice-count" id="choicesCount">0 choices</span>
                         </div>
                         <div class="choice-episode-filters" id="choiceEpisodeFilters" role="group" aria-label="Filter choices by episode"></div>
+                        <div class="choice-context-summary" id="choicesContextSummary"></div>
                         <div id="choicesList"></div>
                     </div>
 

@@ -27,6 +27,8 @@
     const choicesCount   = document.getElementById('choicesCount');
     const choicesList    = document.getElementById('choicesList');
     const choiceEpisodeFilters = document.getElementById('choiceEpisodeFilters');
+    const showContext    = document.getElementById('showContext');
+    const choicesContextSummary = document.getElementById('choicesContextSummary');
     const copyPermalinkBtn = document.getElementById('copyPermalinkBtn');
     const imageLightbox  = document.getElementById('imageLightbox');
     const lightboxImage  = document.getElementById('lightboxImage');
@@ -166,6 +168,7 @@
         }
         if (choicesList) choicesList.innerHTML = '';
         if (choicesCount) choicesCount.textContent = '0 choices';
+        if (choicesContextSummary) choicesContextSummary.innerHTML = '';
         renderProfile({});
     }
 
@@ -720,11 +723,38 @@
             .replace(/'/g, '&#39;');
     }
 
+    function cleanChoiceText(value) {
+        return String(value).replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function formatSpeaker(speaker) {
+        return String(speaker || 'SDN TRANSCRIPT').replace(/\s*\(CONT[’']?D\)/i, '').trim();
+    }
+
+    function formatNodeLabel(node) {
+        if (!node) return '';
+        const match = /^Node_SDN_(EP\d+)_(.+?)_Choice$/.exec(node);
+        if (match) return `${match[1]} · ${match[2]}`;
+        return node.replace(/^Node_SDN_/, '').replace(/_Choice$/, '');
+    }
+
     function renderChoices(choices) {
         allChoices = choices ?? [];
         selectedChoiceEpisode = 'all';
         renderChoiceEpisodeFilters();
+        renderChoicesContextSummary();
         renderChoicesList();
+    }
+
+    function renderChoicesContextSummary() {
+        if (!choicesContextSummary) return;
+        const narrative = allChoices.filter(choice => choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text));
+        const withContext = narrative.filter(choice => choice.context).length;
+        if (!narrative.length) {
+            choicesContextSummary.innerHTML = '';
+            return;
+        }
+        choicesContextSummary.innerHTML = `<span>Transcript coverage:</span> <strong>${withContext}/${narrative.length}</strong> narrative choices include a preceding line from the dialogue data. Missing lines are marked rather than invented.`;
     }
 
     function renderChoiceEpisodeFilters() {
@@ -750,14 +780,20 @@
         if (!choicesList) return;
         const query = (choiceSearch?.value || '').trim().toLowerCase();
         const includePlaceholders = Boolean(showQte?.checked);
+        const contextEnabled = showContext ? Boolean(showContext.checked) : true;
         const filtered = allChoices.filter(choice => {
             const isPlaceholder = choice.text != null && CHOICE_PLACEHOLDERS.has(choice.text);
             if (isPlaceholder && !includePlaceholders) return false;
             if (selectedChoiceEpisode !== 'all' && choice.episode !== selectedChoiceEpisode) return false;
             if (!query) return true;
-            const label = choice.text ?? `Unknown choice ${choice.optionId}`;
-            return label.toLowerCase().includes(query)
-                || (choice.episode && `episode ${choice.episode}`.includes(query));
+            const haystack = [
+                choice.text,
+                choice.context,
+                choice.speaker,
+                choice.episode ? `episode ${choice.episode}` : '',
+                formatNodeLabel(choice.node),
+            ].filter(Boolean).join(' ').toLowerCase();
+            return haystack.includes(query);
         });
 
         if (choicesCount) {
@@ -775,13 +811,34 @@
         for (const episode of episodes) {
             const items = byEpisode.get(episode);
             const label = episode ? `Episode ${episode}` : 'Other';
-            html += `<div class="journey-episode-title">${label} <span class="journey-episode-count">(${items.length})</span></div><ul class="journey-list">`;
+            html += `<div class="journey-episode-title">${escapeHtml(label)} <span class="journey-episode-count">(${items.length})</span></div><ul class="choice-list">`;
             html += items.map(choice => {
                 const known = choice.text != null;
-                const text = known
-                    ? escapeHtml(choice.text)
+                const pickedHtml = known
+                    ? escapeHtml(cleanChoiceText(choice.text))
                     : `Unknown choice — <code>${escapeHtml(choice.optionId)}</code>`;
-                return `<li class="journey-item"><span class="journey-item-text${known ? '' : ' choice-unknown'}">${text}</span></li>`;
+                let contextHtml = '';
+                if (contextEnabled) {
+                    if (choice.context) {
+                        contextHtml = `<div class="choice-transcript">
+                            <span class="choice-speaker">${escapeHtml(formatSpeaker(choice.speaker))}</span>
+                            <blockquote class="choice-context-text">${escapeHtml(cleanChoiceText(choice.context))}</blockquote>
+                        </div>`;
+                    } else {
+                        const scene = formatNodeLabel(choice.node);
+                        contextHtml = `<div class="choice-transcript choice-transcript--missing">
+                            <span class="choice-scene-tag">${escapeHtml(scene || `EP ${choice.episode}`)}</span>
+                            <span class="choice-context-text">No preceding line logged. HR assumes it was awkward.</span>
+                        </div>`;
+                    }
+                }
+                return `<li class="choice-card${contextEnabled ? '' : ' choice-card--compact'}${known ? '' : ' choice-card--unknown'}">
+                    ${contextHtml}
+                    <div class="choice-picked">
+                        <span class="choice-picked-label">You picked</span>
+                        <span class="choice-picked-text${known ? '' : ' choice-unknown'}">${pickedHtml}</span>
+                    </div>
+                </li>`;
             }).join('');
             html += '</ul>';
         }
@@ -800,6 +857,7 @@
         renderChoicesList();
     });
 
+    showContext?.addEventListener('change', () => renderChoicesList());
     choiceSearch?.addEventListener('input', () => renderChoicesList());
     showQte?.addEventListener('change', () => renderChoicesList());
 
@@ -1192,6 +1250,8 @@
         if (choicesList) choicesList.innerHTML = '';
         if (choiceEpisodeFilters) choiceEpisodeFilters.innerHTML = '';
         if (choicesCount) choicesCount.textContent = '0 choices';
+        if (choicesContextSummary) choicesContextSummary.innerHTML = '';
+        if (showContext) showContext.checked = true;
         closeLightbox();
         allStats = {};
         allChoices = [];

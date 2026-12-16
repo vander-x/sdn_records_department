@@ -54,6 +54,9 @@ export async function extractPlayerChoices(properties) {
                     optionId,
                     text: meta?.text ?? null,
                     episode: meta?.episode ?? 0,
+                    node: meta?.node ?? null,
+                    speaker: meta?.speaker ?? null,
+                    context: meta?.context ?? null,
                 });
             }
         }
@@ -85,7 +88,14 @@ export async function decodeChoiceIds(encoded) {
         if (seen.has(optionId)) continue;
         seen.add(optionId);
         const meta = catalog[optionId];
-        choices.push({ optionId, text: meta.text, episode: meta.episode });
+        choices.push({
+            optionId,
+            text: meta.text,
+            episode: meta.episode,
+            node: meta.node ?? null,
+            speaker: meta.speaker ?? null,
+            context: meta.context ?? null,
+        });
     }
     return choices;
 }
