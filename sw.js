@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sdn-records-v1';
+const CACHE_NAME = 'sdn-records-v3';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -15,6 +15,12 @@ const CORE_ASSETS = [
     './assets/img/rob.webp',
     './assets/img/bb.webp',
     './assets/img/visi.webp',
+    './assets/fonts/caveat-400.woff2',
+    './assets/fonts/caveat-700.woff2',
+    './assets/fonts/orbitron-400.woff2',
+    './assets/fonts/orbitron-700.woff2',
+    './assets/fonts/orbitron-900.woff2',
+    './assets/fonts/share-tech-mono-400.woff2',
 ];
 
 self.addEventListener('install', event => {
@@ -39,7 +45,7 @@ self.addEventListener('fetch', event => {
     if (url.origin !== self.location.origin) return;
 
     event.respondWith(
-        fetch(event.request)
+        fetch(event.request, { cache: 'no-cache' })
             .then(response => {
                 if (response && response.status === 200) {
                     const copy = response.clone();

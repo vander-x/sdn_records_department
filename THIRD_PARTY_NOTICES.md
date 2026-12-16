@@ -39,6 +39,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Self-hosted fonts
+
+Orbitron, Share Tech Mono, and Caveat are distributed under the SIL Open Font License 1.1 via Google Fonts and are self-hosted in `assets/fonts/` to avoid external requests.
+
 ## Game content
 
 Dispatch and its names, characters, dialogue, images, and other assets are the
