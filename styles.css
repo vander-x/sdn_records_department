@@ -2429,6 +2429,10 @@ body.lightbox-open { overflow: hidden; }
     text-transform: uppercase;
 }
 
+.journey-summary-link { cursor: pointer; }
+.journey-summary-link:hover { background: var(--game-cyan) !important; }
+.journey-summary-link:focus-visible { outline: 3px solid var(--game-cyan); outline-offset: 2px; }
+
 .journey-summary-pill:nth-child(1) { background: var(--game-cyan); }
 .journey-summary-pill:nth-child(2) { background: var(--game-yellow); }
 
@@ -2508,10 +2512,25 @@ body.lightbox-open { overflow: hidden; }
 
 .romance-portraits {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
     flex-shrink: 0;
 }
+.romance-portrait-wrap {
+    position: relative;
+    display: inline-flex;
+    line-height: 0;
+}
+.romance-heart {
+    position: absolute;
+    right: -5px;
+    top: -6px;
+    font-size: 15px;
+    line-height: 1;
+    filter: drop-shadow(1px 1px 0 #000);
+    pointer-events: none;
+}
+.romance-heart--muted { filter: grayscale(1); opacity: 0.75; }
 
 .romance-portrait {
     width: 56px;
@@ -3141,6 +3160,14 @@ body.lightbox-open { overflow: hidden; }
     font-weight: 700;
     line-height: 1.35;
     letter-spacing: 0.04em;
+}
+.rel-hearts {
+    display: inline-block;
+    margin-right: 5px;
+    font-size: 15px;
+    line-height: 1;
+    vertical-align: -1px;
+    filter: drop-shadow(1px 1px 0 #000);
 }
 
 @media (max-width: 700px) {

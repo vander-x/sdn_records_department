@@ -26,7 +26,7 @@ python3 -m http.server 8000
 ## Why Use This Dispatch Save Tool?
 
 - **All 8 episodes covered** — career and relationship milestones plus a dedicated **Dialogue Choices** tab with your picked options grouped by episode, including the often-missing **Episode 6**.
-- **Profile Analysis** — a fan-made readout derived from your save: Hero vs Antihero composition bar, Mentor Score and Sweet Exit route gates with exact gaps, resolved Visi outcome, romance route checklist, command/team footprint, **Impulse under pressure** and **Team trust** behavior meters with evidence, written profile insights, a narrative-choice chart by episode, and a snarky **SDN HR Verdict** you can re-roll or copy as a dossier.
+- **Profile Analysis** — a fan-made readout derived from your save: Robert's ending using the game's 20-point Hero/Antihero gates (True Hero, Antihero, or Everyman), Mentor Score and Sweet Exit route gates with exact gaps, resolved Visi outcome, romance route flag evidence, **Impulse under pressure** and **Team trust** behavior meters, a rarest-picks card with HR roasts, a narrative-choice chart by episode, and a snarky **SDN HR Verdict** you can re-roll or copy as a dossier.
 - **Interactive dossier** — click any milestone screenshot to open a lightbox, filter dialogue choices with episode chips, copy the permalink with one click, export JSON, and enjoy a little Dispatch-style HR humor sprinkled through the interface.
 - **Interactive SDN header** — a live **SDN Wire** ticker with rotating snarky headlines (click for the next one), click-to-cycle job title, and an **HR memo** hotline button with random HR commentary based on your save.
 - **Career Milestones tab** — summary pills, episode filter chips, collapsible episode folders with per-episode quips, and clickable evidence photos.
@@ -41,7 +41,7 @@ python3 -m http.server 8000
 - **Mobile-friendly and keyboard accessible** — responsive layout, focusable upload/drop zone, ARIA tabs with arrow-key navigation, and labelled controls.
 - **Shareable links and dossier exports** — the Link button compresses tracked stats and node-aware choice IDs into a URL-safe permalink; Export downloads JSON, MD downloads a Markdown dossier, and Print produces a clean PDF-friendly view. None of them share your save file.
 - **Save comparison** — Compare loads a second local SaveSlot file and shows changed stats plus choices unique to each run.
-- **What-if simulator** — in Profile Analysis, adjust Mentor Score, Sweet Exit, and route flags to test the verified game thresholds (Mentor >= 40, Sweet Exit >= 5) without editing your save.
+- **What-if simulator** — in Profile Analysis, adjust Hero/Antihero counters, Mentor Score, Sweet Exit, and route flags to test the verified game gates (Hero >= 20, Antihero >= 20, Mentor >= 40, Sweet Exit >= 5) without editing your save.
 - **Richer dialogue cards** — node-accurate preceding lines, speaker labels, scene stills (responsive 640px/320px WebP), specific choice clips where available, and a static snapshot of global pick percentages with fallback when offline.
 - **Rarest picks & HR roasts** — a Profile Analysis card ranks your five rarest dialogue choices by global pick rate and adds dry HR commentary; Dialogue Choices also has a Rarest first sort.
 - **Installable / offline ready** — includes a web app manifest and service worker (network-first with cache fallback).

@@ -331,6 +331,11 @@
                 img.alt = 'Invisigal';
                 imgs.push(img);
             }
+            const hearts = document.createElement('span');
+            hearts.className = 'rel-hearts';
+            hearts.setAttribute('aria-hidden', 'true');
+            hearts.textContent = status === 'Under HR Review' ? '💖💖' : status === 'None' ? '♡' : (status === 'Unknown' || status === '—') ? '' : '💖';
+            relEl.appendChild(hearts);
             imgs.forEach(img => relEl.appendChild(img));
             relEl.appendChild(document.createTextNode(status));
         }
@@ -385,18 +390,17 @@
         if (stats['BV_Robert Killed Shroud'] === 1) flags.push('USE OF FORCE');
         if (stats['BV_Told Team Robert'] === 0) flags.push('IDENTITY REVEALED');
         if (compareSave) flags.push('COMPARE LOADED');
-        setText('pfCaseFlags', Object.keys(stats).length ? (flags.length ? flags.join(' · ') : 'NO ACTIVE FLAGS (ALLEGEDLY)') : '—');
+        setText('pfCaseFlags', Object.keys(stats).length ? (flags.length ? `${flags.length} OPEN · REVIEW PENDING` : 'NONE OPEN · REVIEW PENDING') : '—');
 
         const chipsEl = document.getElementById('profileQuickChips');
         if (chipsEl) {
             if (!Object.keys(stats).length) {
                 chipsEl.innerHTML = '';
             } else {
-                const chips = [
-                    { tab: 'profile-analysis', label: `⚖ ${alignmentLabel}`, title: personality.description },
-                    { tab: 'profile-analysis', label: `Mentor ${mentor ?? '—'}/${MENTOR_HERO_THRESHOLD}` },
-                    { tab: 'interpersonal', label: `♥ ${relationship}` },
-                ];
+                const chips = [];
+                if (visiGood != null) {
+                    chips.push({ tab: 'profile-analysis', label: `Visi: ${visiGood ? 'Hero path' : 'Villain path'}` });
+                }
                 if (rarest) {
                     chips.push({ tab: 'dialogue-choices', sort: 'rarest', label: `☠ Rarest: ${truncateText(rarest.text)} (${rarest.globalStats.percent}%)` });
                 }
@@ -432,7 +436,7 @@
             setWidth('pfAntiBar', 100 - heroShare);
             const heroText = hero == null ? '—' : `${hero}/${HERO_ENDING_THRESHOLD} ${personality.heroMet ? 'met' : 'short'}`;
             const antiText = anti == null ? '—' : `${anti}/${ANTIHERO_ENDING_THRESHOLD} ${personality.antiheroMet ? 'met' : 'short'}`;
-            setText('pf-alignment-note', `${alignmentLabel} ending · Hero ${heroText} · Antihero ${antiText}`);
+            setText('pf-alignment-note', `Hero ${heroText} · Antihero ${antiText} · ${heroShare}% Hero share`);
         } else {
             setWidth('pfHeroBar', 0);
             setWidth('pfAntiBar', 0);
@@ -450,16 +454,16 @@
             : (waterboy ? 'Hydration levels up. Paperwork unchanged.' : 'Ego-to-hero ratio under audit.'));
 
         const relNotes = {
-            'Blonde Blazer (Mandy)': 'Mandy route active. HR has questions about the cape.',
-            'Invisigal (Courtney)': 'Courtney route active. Workplace proximity added to the risk log.',
-            'Under HR Review': 'Both routes flagged. HR opened two folders and a hotline.',
+            'Blonde Blazer (Mandy)': 'Mandy route: dinner dates, cape jokes, and paperwork filed under “networking.”',
+            'Invisigal (Courtney)': 'Invisigal route: stolen glances, risky plans, and HR’s favorite proximity report.',
+            'Under HR Review': 'Mandy + Invisigal: two hearts, two HR case numbers.',
             'None': 'No active romance route. Married to the paperwork.',
             'Unknown': 'No relationship data.',
         };
         setText('pf-relationship-note', relNotes[relationship] ?? relNotes.Unknown);
 
         const idAlias = document.getElementById('pfIdAlias');
-        if (idAlias) idAlias.textContent = visiGood == null ? 'Mecha Man (retired-ish)' : visiGood ? 'Mecha Man / Mentor' : 'Mecha Man / Liability';
+        if (idAlias) idAlias.textContent = 'Mecha Man (Robert)';
         setText('pfIdClearance', `Clearance: ${personality.key === 'true-hero' ? 'Hero-adjacent' : personality.key === 'antihero' ? 'Supervised' : personality.key === 'everyman' ? 'Probationary' : 'Pending'}`);
         setText('pfIdAlignment', `Ending: ${alignmentLabel}`);
         const idCard = document.getElementById('profileIdCard');
@@ -773,9 +777,10 @@
     function renderCareerTab() {
         const el = document.getElementById('tab-career-milestones');
         if (!el) return;
-        const items = currentJourneyItems;
-        const careerCount = items.filter(item => item.category === 'career').length;
-        const romanticCount = items.filter(item => item.category === 'romantic').length;
+        const allItems = currentJourneyItems;
+        const items = allItems.filter(item => item.category === 'career');
+        const careerCount = items.length;
+        const romanticCount = allItems.filter(item => item.category === 'romantic').length;
         const episodes = [...new Set(items.map(item => item.episode))]
             .sort((a, b) => episodeNumber(a) - episodeNumber(b));
 
@@ -783,8 +788,8 @@
         html += `<div class="journey-toolbar">
             <div class="journey-summary">
                 <span class="journey-summary-pill">${careerCount} career</span>
-                <span class="journey-summary-pill">${romanticCount} romantic</span>
-                <span class="journey-summary-quip">${items.length ? 'Filing complete. HR has opinions.' : 'No milestones found. Suspicious.'}</span>
+                ${romanticCount ? `<button type="button" class="journey-summary-pill journey-summary-link" data-jump-tab="interpersonal">♥ ${romanticCount} romantic → Interpersonal</button>` : ''}
+                <span class="journey-summary-quip">${items.length ? 'Filing complete. HR has opinions.' : 'No career milestones found. Suspicious.'}</span>
             </div>
             <div class="journey-filter-row" role="group" aria-label="Filter milestones by episode">
                 <button type="button" class="choice-episode-btn${milestoneEpisodeFilter === 'all' ? ' active' : ''}" data-milestone-episode="all" aria-pressed="${milestoneEpisodeFilter === 'all'}">All</button>
@@ -832,18 +837,19 @@
         const status = route.status;
         const quips = {
             'Blonde Blazer (Mandy)': 'Current route: Mandy. You mixed business with pleasure and filed it under “networking.”',
-            'Invisigal (Courtney)': 'Current route: Visi. HR has updated the “workplace proximity” risk assessment.',
+            'Invisigal (Courtney)': 'Current route: Invisigal (Courtney). HR has updated the “workplace proximity” risk assessment.',
             'Under HR Review': 'Both routes active. HR has opened a folder, a second folder, and a crisis hotline.',
             'None': 'You are married to the job. The job has not consented.',
         };
+        const portraitWrap = (src, alt, active) => `<span class="romance-portrait-wrap"><img class="romance-portrait${active ? '' : ' romance-portrait--muted'}" src="${src}" alt="${alt}"><span class="romance-heart${active ? '' : ' romance-heart--muted'}" aria-hidden="true">${active ? '💖' : '♡'}</span></span>`;
         let portraits = '';
         if (status === 'Blonde Blazer (Mandy)' || status === 'Under HR Review') {
-            portraits += '<img class="romance-portrait" src="assets/img/bb.webp" alt="Blonde Blazer">';
+            portraits += portraitWrap('assets/img/bb.webp', 'Blonde Blazer', true);
         }
         if (status === 'Invisigal (Courtney)' || status === 'Under HR Review') {
-            portraits += '<img class="romance-portrait" src="assets/img/visi.webp" alt="Invisigal">';
+            portraits += portraitWrap('assets/img/visi.webp', 'Invisigal', true);
         }
-        if (!portraits) portraits = '<img class="romance-portrait romance-portrait--muted" src="assets/img/rob.webp" alt="Robert">';
+        if (!portraits) portraits = portraitWrap('assets/img/rob.webp', 'Robert', false);
 
         let html = '<div class="journey-wrap">';
         html += `<div class="romance-banner">
@@ -1291,6 +1297,7 @@
             relationship,
             romanceSignals,
             visiOutcome,
+            visiGood: visiGoodFinal(stats),
             behavior: { impulse, trust },
             team: {
                 newHire: waterboy == null ? null : (waterboy ? 'Waterboy' : 'Phenomaman'),
@@ -1328,15 +1335,11 @@
 
     function renderBehaviorCard(kicker, metric, tone, description) {
         const pct = metric.total ? Math.round((metric.ratio ?? 0) * 100) : 0;
-        const tags = metric.done.length
-            ? metric.done.map(item => `<span class="analysis-chip analysis-chip--${tone}">${escapeHtml(item.label)}</span>`).join('')
-            : '<span class="analysis-copy">No tracked flags for this category.</span>';
         return `<article class="analysis-card">
             <div class="analysis-kicker">${escapeHtml(kicker)}</div>
             <div class="analysis-headline">${escapeHtml(metric.label)}</div>
             <div class="analysis-meter analysis-meter--${tone}"><span style="width:${pct}%"></span></div>
             <div class="analysis-split"><span>${metric.done.length} / ${metric.total} tracked</span><span>${escapeHtml(description)}</span></div>
-            <div class="analysis-chips">${tags}</div>
         </article>`;
     }
 
@@ -1355,11 +1358,13 @@
             lines.push(`Hero ${hero}, Antihero ${anti}. Everyman ending. You kept everyone guessing, including the ending screen.`);
         }
         if (mentor.score != null) {
-            if (mentor.score >= mentor.threshold) {
-                lines.push(`Mentor Score ${mentor.score}. Visi turned out heroic. Great work — now she knows where you live.`);
+            const gateMet = mentor.score >= mentor.threshold;
+            if (summary.visiGood === true) {
+                lines.push(`Mentor Score ${mentor.score}/${mentor.threshold}${gateMet ? ' meets the gate' : ' is below the gate'}, and the resolved Visi outcome is the hero path. Great work — now she knows where you live.`);
+            } else if (summary.visiGood === false) {
+                lines.push(`Mentor Score ${mentor.score}/${mentor.threshold}${gateMet ? ' meets the gate, but override flags sent Visi down the villain path' : ' is below the gate, and Visi is on the villain path'}. HR has enrolled you in a mandatory leadership webinar.`);
             } else {
-                const gap = mentor.threshold - mentor.score;
-                lines.push(`Mentor Score ${mentor.score}: ${gap} point${gap === 1 ? '' : 's'} short of hero-making. HR has enrolled you in a mandatory leadership webinar.`);
+                lines.push(`Mentor Score ${mentor.score}/${mentor.threshold}. Visi's resolved outcome is not present in this save.`);
             }
         }
         if (relationship === 'Blonde Blazer (Mandy)') {
@@ -1573,7 +1578,7 @@
         currentHrVerdicts = buildHrVerdicts(summary);
         currentVerdictIndex = 0;
         refreshTickerLines();
-        const { alignment, mentor, sweetExit, relationship, romanceSignals, visiOutcome, behavior, teamLabels, categoryCounts, insights } = summary;
+        const { alignment, mentor, sweetExit, relationship, visiOutcome, behavior } = summary;
 
         const episodeEntries = Object.entries(summary.choices.byEpisode).sort((a, b) => {
             const na = Number(a[0].replace(/\D/g, '')) || 0;
@@ -1585,18 +1590,13 @@
             ? episodeEntries.map(([label, count]) => `<div class="analysis-episode-row"><span>${escapeHtml(label)}</span><span class="analysis-episode-bar"><span style="width:${Math.round((count / maxEpisode) * 100)}%"></span></span><span>${count}</span></div>`).join('')
             : '<div class="analysis-empty">No narrative dialogue choices loaded in this view.</div>';
 
-        const romanceHtml = romanceSignals.length
-            ? `<div class="analysis-signal-list">${romanceSignals.map(item => `<div class="analysis-signal"><span>${escapeHtml(item.title)}</span><span class="analysis-signal-ep">${escapeHtml(item.episode.replace('Episode ', 'EP'))}</span></div>`).join('')}</div>`
-            : '<div class="analysis-empty">No romantic milestone flags found in this save.</div>';
+        const flagText = key => {
+            const value = numberOrNull(stats[key]);
+            return value == null ? '—' : value === 1 ? 'YES' : 'NO';
+        };
 
         el.innerHTML = `<div class="analysis-wrap">
             <div class="analysis-note">Fan-made readout computed from your save flags${summary.choices.narrative ? ' and narrative dialogue choices' : ''}. It describes this run; it is not an official ending predictor. The numbers are real — the attitude is HR’s.</div>
-            <div class="analysis-summary-strip">
-                <span class="analysis-summary-pill">${escapeHtml(alignment.label)}</span>
-                <span class="analysis-summary-pill">Mentor ${escapeHtml(String(mentor.score ?? '—'))}/${mentor.threshold}</span>
-                <span class="analysis-summary-pill">Sweet Exit ${escapeHtml(String(sweetExit.score ?? '—'))}/${sweetExit.threshold}</span>
-                <span class="analysis-summary-pill">${escapeHtml(relationship ?? 'No romance route')}</span>
-            </div>
             <div class="analysis-grid">
                 <article class="analysis-card">
                     <div class="analysis-kicker">Robert ending</div>
@@ -1613,15 +1613,15 @@
                     ${visiOutcome ? `<div class="analysis-callout"><strong>Resolved Visi outcome:</strong> ${escapeHtml(visiOutcome)}</div>` : ''}
                 </article>
                 <article class="analysis-card">
-                    <div class="analysis-kicker">Romance route</div>
-                    <div class="analysis-headline">${escapeHtml(relationship ?? 'Unknown')}</div>
-                    ${romanceHtml}
-                </article>
-                <article class="analysis-card">
-                    <div class="analysis-kicker">Command &amp; team footprint</div>
-                    <div class="analysis-headline">${categoryCounts.career} career · ${categoryCounts.romantic} romantic</div>
-                    <div class="analysis-chips">${teamLabels.length ? teamLabels.map(tag => `<span class="analysis-chip">${escapeHtml(tag)}</span>`).join('') : '<span class="analysis-copy">No tracked team flags found.</span>'}</div>
-                    <p class="analysis-copy">${summary.choices.narrative} narrative dialogue choice${summary.choices.narrative === 1 ? '' : 's'}${summary.choices.technical ? ` · ${summary.choices.technical} QTE entries hidden` : ''}.</p>
+                    <div class="analysis-kicker">Romance route flags</div>
+                    <div class="analysis-chips">
+                        <span class="analysis-chip">Chose Invisigal: ${flagText('BV_Chose Invisigal')}</span>
+                        <span class="analysis-chip">Kissed Blazer: ${flagText('BV_104 Kissed Blazer')}</span>
+                        <span class="analysis-chip">Backed Out: ${flagText('BV_BackedOutBlazer')}</span>
+                        <span class="analysis-chip">Leaned In: ${flagText('BV_Leaned In')}</span>
+                    </div>
+                    <p class="analysis-copy">Route details, hearts, and milestones live in the Interpersonal tab.</p>
+                    <button type="button" class="btn-mini" data-jump-tab="interpersonal">♥ Open Interpersonal timeline</button>
                 </article>
                 ${renderBehaviorCard('Impulse under pressure', behavior.impulse, 'hot', 'hot-headed calls')}
                 ${renderBehaviorCard('Team trust', behavior.trust, 'trust', 'positive trust signals')}
@@ -1632,10 +1632,6 @@
                         <button type="button" class="btn-mini" id="rerollVerdictBtn">↻ Re-roll HR verdict</button>
                         <button type="button" class="btn-mini" id="copyDossierBtn">Copy dossier</button>
                     </div>
-                </article>
-                <article class="analysis-card analysis-card--wide">
-                    <div class="analysis-kicker">Profile readout</div>
-                    <ul class="analysis-insights">${insights.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
                 </article>
                 ${renderRarestCard(choices)}
                 ${renderWhatIfCard(stats)}
