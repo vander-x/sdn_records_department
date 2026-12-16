@@ -2700,8 +2700,53 @@ body.lightbox-open { overflow: hidden; }
     box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.28);
 }
 
+.choice-card--with-image { grid-template-columns: 168px minmax(0, 1.05fr) minmax(0, 1fr); }
 .choice-card--compact { grid-template-columns: 1fr; }
+.choice-card--compact.choice-card--with-image { grid-template-columns: 168px minmax(0, 1fr); }
 .choice-card--unknown { border-color: #8b0000; }
+
+.choice-scene-thumb {
+    position: relative;
+    display: block;
+    align-self: start;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    background: #17110a;
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.28);
+    cursor: zoom-in;
+}
+
+.choice-scene-thumb:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.choice-scene-thumb:focus-visible { outline: 3px solid var(--game-cyan); outline-offset: 2px; }
+
+.choice-scene-thumb img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.choice-scene-hint {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    padding: 2px 5px;
+    background: var(--game-cyan);
+    color: #17110a;
+    border: 1px solid #000;
+    font-family: var(--display);
+    font-size: 7px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
 
 .choice-transcript {
     padding: 8px 10px;
@@ -2778,8 +2823,18 @@ body.lightbox-open { overflow: hidden; }
     line-height: 1.5;
 }
 
+@media (max-width: 900px) {
+    .choice-card--with-image { grid-template-columns: 150px minmax(0, 1fr); }
+    .choice-card--with-image .choice-picked { grid-column: 1 / -1; }
+    .choice-card--with-image.choice-card--compact .choice-picked { grid-column: auto; }
+}
+
 @media (max-width: 620px) {
     .choice-context-summary { padding: 8px 12px; }
-    .choice-card { grid-template-columns: 1fr; padding: 8px; }
+    .choice-card,
+    .choice-card--with-image,
+    .choice-card--with-image.choice-card--compact { grid-template-columns: 1fr; padding: 8px; }
+    .choice-card--with-image .choice-picked { grid-column: auto; }
+    .choice-scene-thumb { max-width: 340px; }
     .choice-picked-text { font-size: 10px; letter-spacing: 0.05em; }
 }

@@ -817,6 +817,13 @@
                 const pickedHtml = known
                     ? escapeHtml(cleanChoiceText(choice.text))
                     : `Unknown choice — <code>${escapeHtml(choice.optionId)}</code>`;
+                const scene = formatNodeLabel(choice.node);
+                let imageHtml = '';
+                if (choice.image) {
+                    const imageSrc = `assets/img/choices/${escapeHtml(choice.image)}`;
+                    const sceneTitle = cleanChoiceText(choice.text || 'Scene');
+                    imageHtml = `<button type="button" class="choice-scene-thumb" data-image="${imageSrc}" data-title="${escapeHtml(sceneTitle)}" data-episode="${escapeHtml(scene || (choice.episode ? `EP ${choice.episode}` : 'SDN RECORDS'))}" aria-label="Enlarge scene: ${escapeHtml(sceneTitle)}"><img src="${imageSrc}" alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">Scene</span></button>`;
+                }
                 let contextHtml = '';
                 if (contextEnabled) {
                     if (choice.context) {
@@ -825,14 +832,14 @@
                             <blockquote class="choice-context-text">${escapeHtml(cleanChoiceText(choice.context))}</blockquote>
                         </div>`;
                     } else {
-                        const scene = formatNodeLabel(choice.node);
                         contextHtml = `<div class="choice-transcript choice-transcript--missing">
                             <span class="choice-scene-tag">${escapeHtml(scene || `EP ${choice.episode}`)}</span>
                             <span class="choice-context-text">No preceding line logged. HR assumes it was awkward.</span>
                         </div>`;
                     }
                 }
-                return `<li class="choice-card${contextEnabled ? '' : ' choice-card--compact'}${known ? '' : ' choice-card--unknown'}">
+                return `<li class="choice-card${contextEnabled ? '' : ' choice-card--compact'}${choice.image ? ' choice-card--with-image' : ''}${known ? '' : ' choice-card--unknown'}">
+                    ${imageHtml}
                     ${contextHtml}
                     <div class="choice-picked">
                         <span class="choice-picked-label">You picked</span>
@@ -1363,7 +1370,7 @@
 
         const payload = [`bp:${bPresence}`, `bv:${bValues}`, ...parts];
         const choicePart = choices?.length
-            ? await encodeChoiceIds(choices.map(choice => choice.optionId))
+            ? await encodeChoiceIds(choices)
             : '';
         if (choicePart) payload.push(`c:${choicePart}`);
 
@@ -1520,7 +1527,7 @@
             closeLightbox();
             return;
         }
-        const item = e.target.closest('.journey-item--clickable');
+        const item = e.target.closest('.journey-item--clickable, .choice-scene-thumb');
         if (item) {
             openLightbox({ image: item.dataset.image, title: item.dataset.title, episode: item.dataset.episode });
         }

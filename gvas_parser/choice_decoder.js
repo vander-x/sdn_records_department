@@ -2,6 +2,7 @@ let choiceCatalogPromise = null;
 let choiceIndexPromise = null;
 let choiceNodeCatalogPromise = null;
 let choiceNodeKeysPromise = null;
+let choiceSceneImagesPromise = null;
 
 export function loadChoiceCatalog() {
     if (!choiceCatalogPromise) {
@@ -24,14 +25,33 @@ function loadChoiceNodeKeys() {
     return choiceNodeKeysPromise;
 }
 
+function loadChoiceSceneImages() {
+    if (!choiceSceneImagesPromise) {
+        choiceSceneImagesPromise = import('../choice_scene_images.js').then(module => module.choice_scene_images);
+    }
+    return choiceSceneImagesPromise;
+}
+
+function sceneImageFor(sceneImages, node, optionId) {
+    if (!node || !optionId) return null;
+    return sceneImages?.[node]?.[optionId] ?? null;
+}
+
 async function getChoiceIndex() {
     if (!choiceIndexPromise) {
-        choiceIndexPromise = loadChoiceCatalog().then(catalog => {
+        choiceIndexPromise = Promise.all([
+            loadChoiceCatalog(),
+            loadChoiceNodeCatalog(),
+        ]).then(([catalog, nodeCatalog]) => {
             const ids = Object.keys(catalog).sort();
+            const nodeIds = Object.keys(nodeCatalog).sort();
             return {
                 catalog,
                 ids,
                 index: new Map(ids.map((id, i) => [id, i])),
+                nodeCatalog,
+                nodeIds,
+                nodeIndex: new Map(nodeIds.map((name, i) => [name, i])),
             };
         });
     }
@@ -72,10 +92,11 @@ export function decodeChoiceKeyHex(name) {
 }
 
 export async function extractPlayerChoices(properties) {
-    const [catalog, nodeCatalog, nodeKeys] = await Promise.all([
+    const [catalog, nodeCatalog, nodeKeys, sceneImages] = await Promise.all([
         loadChoiceCatalog(),
         loadChoiceNodeCatalog(),
         loadChoiceNodeKeys(),
+        loadChoiceSceneImages(),
     ]);
     const choices = [];
     const seen = new Set();
@@ -96,13 +117,15 @@ export async function extractPlayerChoices(properties) {
                 const nodeName = keyHex ? nodeKeys[keyHex] : null;
                 const nodeMeta = nodeName ? nodeCatalog[nodeName] : null;
                 const exactMatch = nodeMeta?.options?.includes(optionId);
+                const resolvedNode = exactMatch ? nodeName : (meta?.node ?? null);
                 choices.push({
                     optionId,
                     text: meta?.text ?? null,
                     episode: exactMatch ? (nodeMeta.episode ?? 0) : (meta?.episode ?? 0),
-                    node: exactMatch ? nodeName : (meta?.node ?? null),
+                    node: resolvedNode,
                     speaker: exactMatch ? (nodeMeta.speaker ?? null) : (meta?.speaker ?? null),
                     context: exactMatch ? (nodeMeta.context ?? null) : (meta?.context ?? null),
+                    image: sceneImageFor(sceneImages, resolvedNode, optionId),
                 });
             }
         }
@@ -112,35 +135,51 @@ export async function extractPlayerChoices(properties) {
 }
 
 // Compact permalink encoding: sorted catalog index in base 36, dot-separated.
-export async function encodeChoiceIds(optionIds) {
-    const { index } = await getChoiceIndex();
+// Tokens may include "_<nodeIndex>" to preserve duplicate optionId context.
+export async function encodeChoiceIds(items) {
+    const { index, nodeIndex } = await getChoiceIndex();
     const parts = [];
-    for (const id of optionIds ?? []) {
+    for (const item of items ?? []) {
+        const id = typeof item === 'string' ? item : item?.optionId;
+        const node = typeof item === 'string' ? null : item?.node;
         const i = index.get(id);
-        if (i !== undefined) parts.push(i.toString(36));
+        if (i === undefined) continue;
+        let token = i.toString(36);
+        if (node && nodeIndex.has(node)) token += `_${nodeIndex.get(node).toString(36)}`;
+        parts.push(token);
     }
     return [...new Set(parts)].join('.');
 }
 
 export async function decodeChoiceIds(encoded) {
     if (!encoded) return [];
-    const { catalog, ids } = await getChoiceIndex();
+    const [{ catalog, ids, nodeCatalog, nodeIds }, sceneImages] = await Promise.all([
+        getChoiceIndex(),
+        loadChoiceSceneImages(),
+    ]);
     const choices = [];
     const seen = new Set();
     for (const token of String(encoded).split('.')) {
-        const i = parseInt(token, 36);
+        const [optionToken, nodeToken] = token.split('_');
+        const i = parseInt(optionToken, 36);
         if (!Number.isInteger(i) || i < 0 || i >= ids.length) continue;
         const optionId = ids[i];
-        if (seen.has(optionId)) continue;
-        seen.add(optionId);
         const meta = catalog[optionId];
+        const nodeName = nodeToken != null ? nodeIds[parseInt(nodeToken, 36)] : null;
+        const nodeMeta = nodeName ? nodeCatalog[nodeName] : null;
+        const exactMatch = nodeMeta?.options?.includes(optionId);
+        const resolvedNode = exactMatch ? nodeName : (meta.node ?? null);
+        const dedupeId = exactMatch ? `${nodeName}:${optionId}` : optionId;
+        if (seen.has(dedupeId)) continue;
+        seen.add(dedupeId);
         choices.push({
             optionId,
             text: meta.text,
-            episode: meta.episode,
-            node: meta.node ?? null,
-            speaker: meta.speaker ?? null,
-            context: meta.context ?? null,
+            episode: exactMatch ? (nodeMeta.episode ?? 0) : meta.episode,
+            node: resolvedNode,
+            speaker: exactMatch ? (nodeMeta.speaker ?? null) : (meta.speaker ?? null),
+            context: exactMatch ? (nodeMeta.context ?? null) : (meta.context ?? null),
+            image: sceneImageFor(sceneImages, resolvedNode, optionId),
         });
     }
     return choices;
