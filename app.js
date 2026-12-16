@@ -820,7 +820,7 @@
                 const scene = formatNodeLabel(choice.node);
                 let imageHtml = '';
                 if (choice.image) {
-                    const imageSrc = `assets/img/choices/${escapeHtml(choice.image)}`;
+                    const imageSrc = escapeHtml(choice.image);
                     const sceneTitle = cleanChoiceText(choice.text || 'Scene');
                     imageHtml = `<button type="button" class="choice-scene-thumb" data-image="${imageSrc}" data-title="${escapeHtml(sceneTitle)}" data-episode="${escapeHtml(scene || (choice.episode ? `EP ${choice.episode}` : 'SDN RECORDS'))}" aria-label="Enlarge scene: ${escapeHtml(sceneTitle)}"><img src="${imageSrc}" alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">Scene</span></button>`;
                 }

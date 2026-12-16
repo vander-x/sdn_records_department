@@ -3,6 +3,7 @@ let choiceIndexPromise = null;
 let choiceNodeCatalogPromise = null;
 let choiceNodeKeysPromise = null;
 let choiceSceneImagesPromise = null;
+let choiceNodeScenesPromise = null;
 
 export function loadChoiceCatalog() {
     if (!choiceCatalogPromise) {
@@ -32,9 +33,22 @@ function loadChoiceSceneImages() {
     return choiceSceneImagesPromise;
 }
 
+function loadChoiceNodeScenes() {
+    if (!choiceNodeScenesPromise) {
+        choiceNodeScenesPromise = import('../choice_node_scenes.js').then(module => module.choice_node_scenes);
+    }
+    return choiceNodeScenesPromise;
+}
+
 function sceneImageFor(sceneImages, node, optionId) {
     if (!node || !optionId) return null;
-    return sceneImages?.[node]?.[optionId] ?? null;
+    const file = sceneImages?.[node]?.[optionId];
+    return file ? `assets/img/choices/${file}` : null;
+}
+
+function nodeSceneFor(nodeScenes, node) {
+    if (!node) return null;
+    return nodeScenes?.[node] ?? null;
 }
 
 async function getChoiceIndex() {
@@ -92,11 +106,12 @@ export function decodeChoiceKeyHex(name) {
 }
 
 export async function extractPlayerChoices(properties) {
-    const [catalog, nodeCatalog, nodeKeys, sceneImages] = await Promise.all([
+    const [catalog, nodeCatalog, nodeKeys, sceneImages, nodeScenes] = await Promise.all([
         loadChoiceCatalog(),
         loadChoiceNodeCatalog(),
         loadChoiceNodeKeys(),
         loadChoiceSceneImages(),
+        loadChoiceNodeScenes(),
     ]);
     const choices = [];
     const seen = new Set();
@@ -125,7 +140,7 @@ export async function extractPlayerChoices(properties) {
                     node: resolvedNode,
                     speaker: exactMatch ? (nodeMeta.speaker ?? null) : (meta?.speaker ?? null),
                     context: exactMatch ? (nodeMeta.context ?? null) : (meta?.context ?? null),
-                    image: sceneImageFor(sceneImages, resolvedNode, optionId),
+                    image: sceneImageFor(sceneImages, resolvedNode, optionId) ?? nodeSceneFor(nodeScenes, resolvedNode),
                 });
             }
         }
@@ -153,9 +168,10 @@ export async function encodeChoiceIds(items) {
 
 export async function decodeChoiceIds(encoded) {
     if (!encoded) return [];
-    const [{ catalog, ids, nodeCatalog, nodeIds }, sceneImages] = await Promise.all([
+    const [{ catalog, ids, nodeCatalog, nodeIds }, sceneImages, nodeScenes] = await Promise.all([
         getChoiceIndex(),
         loadChoiceSceneImages(),
+        loadChoiceNodeScenes(),
     ]);
     const choices = [];
     const seen = new Set();
@@ -179,7 +195,7 @@ export async function decodeChoiceIds(encoded) {
             node: resolvedNode,
             speaker: exactMatch ? (nodeMeta.speaker ?? null) : (meta.speaker ?? null),
             context: exactMatch ? (nodeMeta.context ?? null) : (meta.context ?? null),
-            image: sceneImageFor(sceneImages, resolvedNode, optionId),
+            image: sceneImageFor(sceneImages, resolvedNode, optionId) ?? nodeSceneFor(nodeScenes, resolvedNode),
         });
     }
     return choices;

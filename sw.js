@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sdn-records-v11';
+const CACHE_NAME = 'sdn-records-v12';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -11,6 +11,7 @@ const CORE_ASSETS = [
     './choice_nodes.js',
     './choice_node_keys.js',
     './choice_scene_images.js',
+    './choice_node_scenes.js',
     './gvas_parser/sav_reader.js',
     './gvas_parser/sav_properties.js',
     './gvas_parser/permalink_map.js',
