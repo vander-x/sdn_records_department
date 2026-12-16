@@ -121,9 +121,13 @@ const permalink = await makePermalink(baseUrl);
 const debugPort = 9400 + Math.floor(Math.random() * 200);
 const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdn-browser-smoke-'));
 const chrome = spawn(chromePath, [
-    '--headless=new', '--no-sandbox', '--disable-gpu', '--window-size=1440,1000',
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+    '--no-first-run', '--no-default-browser-check', '--window-size=1440,1000',
     `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profileDir}`, permalink,
 ], { stdio: ['ignore', 'ignore', 'pipe'] });
+let chromeStderr = '';
+chrome.stderr.on('data', chunk => { chromeStderr += chunk.toString().slice(-4000); });
+chrome.on('exit', code => { if (code != null && code !== 0) chromeStderr += `\n[chrome exited with code ${code}]`; });
 
 async function getTarget() {
     for (let i = 0; i < 80; i++) {
@@ -134,7 +138,7 @@ async function getTarget() {
         } catch {}
         await sleep(150);
     }
-    throw new Error('Chrome target did not start');
+    throw new Error(`Chrome target did not start (${chromePath}). stderr: ${chromeStderr.slice(-1500)}`);
 }
 
 let ws;
