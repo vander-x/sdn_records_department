@@ -315,18 +315,22 @@
 
                     <div class="paper-tab-content" id="tab-dialogue-choices" role="tabpanel" aria-labelledby="tab-btn-dialogue-choices">
                         <div class="choice-toolbar">
-                            <input type="search" id="choiceSearch" placeholder="Search choice, speaker, or context..." aria-label="Filter dialogue choices" autocomplete="off">
-                            <select id="choiceSpeakerFilter" class="choice-select" aria-label="Filter by speaker"><option value="all">All speakers</option></select>
-                            <select id="choiceSort" class="choice-select" aria-label="Sort dialogue choices">
-                                <option value="chronological">Save order</option>
-                                <option value="episode">Episode / scene</option>
-                                <option value="rarest">Rarest first</option>
-                            </select>
-                            <label class="choice-toggle"><input type="checkbox" id="showContext" checked> Show context</label>
-                            <label class="choice-toggle"><input type="checkbox" id="onlyContext"> Only with line</label>
-                            <label class="choice-toggle"><input type="checkbox" id="onlySpecificImage"> Only specific stills</label>
-                            <label class="choice-toggle"><input type="checkbox" id="showQte"> Show QTE placeholders</label>
-                            <span class="choice-count" id="choicesCount">0 choices</span>
+                            <div class="choice-toolbar-main">
+                                <input type="search" id="choiceSearch" placeholder="Search choice, speaker, or context..." aria-label="Filter dialogue choices" autocomplete="off">
+                                <select id="choiceSpeakerFilter" class="choice-select" aria-label="Filter by speaker"><option value="all">All speakers</option></select>
+                                <select id="choiceSort" class="choice-select" aria-label="Sort dialogue choices">
+                                    <option value="chronological">Save order</option>
+                                    <option value="episode">Episode / scene</option>
+                                    <option value="rarest">Rarest first</option>
+                                </select>
+                                <span class="choice-count" id="choicesCount">0 choices</span>
+                            </div>
+                            <div class="choice-toolbar-secondary">
+                                <label class="choice-toggle"><input type="checkbox" id="showContext" checked> Show context</label>
+                                <label class="choice-toggle"><input type="checkbox" id="onlyContext"> Only with line</label>
+                                <label class="choice-toggle"><input type="checkbox" id="onlySpecificImage"> Only specific stills</label>
+                                <label class="choice-toggle"><input type="checkbox" id="showQte"> Show QTE placeholders</label>
+                            </div>
                         </div>
                         <div class="choice-episode-filters" id="choiceEpisodeFilters" role="group" aria-label="Filter choices by episode"></div>
                         <div class="choice-context-summary" id="choicesContextSummary"></div>
