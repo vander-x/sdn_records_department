@@ -9,6 +9,9 @@
     import { choice_node_catalog } from './choice_nodes.js';
     import { choice_catalog } from './choice_catalog.js';
     import { choice_global_stats } from './choice_global_stats.js';
+    import { pt_game_texts } from './pt_game_texts.js';
+    import { pt_ui_texts, pt_ui_patterns } from './pt_ui_texts.js';
+    import { pt_trophy_texts } from './pt_trophy_texts.js';
 
     const uploadZone     = document.getElementById('uploadZone');
     const fileInput      = document.getElementById('fileInput');
@@ -1539,7 +1542,65 @@
         </article>`;
     }
 
+    function buildHrVerdictsPt(summary) {
+        const { alignment, mentor, sweetExit, relationship, behavior, team, choices, visiOutcome } = summary;
+        const lines = [];
+        const hero = alignment.hero ?? 0;
+        const anti = alignment.antihero ?? 0;
+        if (alignment.key === 'unknown' || alignment.heroShare == null) {
+            lines.push('O RH não achou seus contadores de Herói/Anti-herói. Vamos interpretar isso como mistério.');
+        } else if (alignment.key === 'true-hero') {
+            lines.push(`Herói ${hero}, Anti-herói ${anti}. Final Herói de verdade. Você leu o manual. O RH tem preocupações, mas continua encantado.`);
+        } else if (alignment.key === 'antihero') {
+            lines.push(`Herói ${hero}, Anti-herói ${anti}. Final Anti-herói: nem sempre no caminho mais moral, mas no geral com boas intenções. O RH tem anotações e um grupo de mensagens.`);
+        } else {
+            lines.push(`Herói ${hero}, Anti-herói ${anti}. Final Homem comum. Você deixou todo mundo adivinhando, inclusive a tela de final.`);
+        }
+        if (mentor.score != null) {
+            const gateMet = mentor.score >= mentor.threshold;
+            if (summary.visiGood === true) {
+                lines.push(`Nota de Mentor ${mentor.score}/${mentor.threshold}${gateMet ? ' bate a meta' : ' fica abaixo da meta'}, e o resultado da Visi é o caminho de herói. Ótimo trabalho — agora ela sabe onde você mora.`);
+            } else if (summary.visiGood === false) {
+                lines.push(`Nota de Mentor ${mentor.score}/${mentor.threshold}${gateMet ? ' bate a meta, mas flags de override mandaram a Visi para o caminho de vilã' : ' fica abaixo da meta, e a Visi está no caminho de vilã'}. O RH matriculou você num webinar obrigatório de liderança.`);
+            } else {
+                lines.push(`Nota de Mentor ${mentor.score}/${mentor.threshold}. O resultado da Visi não está presente neste save.`);
+            }
+        }
+        if (relationship === 'Blonde Blazer (Mandy)') {
+            lines.push('Rota romântica: Mandy. Você escolheu a opção emocionalmente estável. O RH está de olho nesse arco.');
+        } else if (relationship === 'Invisigal (Courtney)') {
+            lines.push('Rota romântica: Courtney. O RH adicionou um sistema de acompanhante ao turno da noite.');
+        } else if (relationship === 'Under HR Review') {
+            lines.push('As duas flags românticas estão ativas. O RH escalou para um comitê que não existe.');
+        } else if (relationship === 'None') {
+            lines.push('Nenhuma rota romântica ativa. Você está namorando o trabalho; o trabalho pediu espaço.');
+        }
+        if (visiOutcome && /hero/i.test(visiOutcome)) {
+            lines.push('A Visi virou heroína. Sua nota de mentor está fazendo bastante trabalho pesado.');
+        }
+        if (team.invisigalGone) lines.push('Você cortou a Invisigal. Ela lidou tão bem quanto um gato numa banheira.');
+        if (team.newHire === 'Waterboy') lines.push('Você contratou o Waterboy. Hidratação importa. Antecedentes também.');
+        if (team.newHire === 'Phenomaman') lines.push('Você contratou o Phenomaman. A proporção ego-herói está em auditoria.');
+        if (team.revealedIdentity) lines.push('Você revelou sua identidade para o Z-Team inteiro. O orçamento de máscaras acabou de zerar.');
+        if (team.savedZTeamer === false) lines.push('Você entregou o membro do Z-Team às autoridades. Os formulários estavam impecáveis.');
+        if (behavior.impulse.total && behavior.impulse.done.length >= 4) {
+            lines.push(`${behavior.impulse.done.length}/${behavior.impulse.total} decisões “no calor do momento”. O jurídico emoldurou os relatórios de incidente.`);
+        }
+        if (behavior.trust.total && behavior.trust.ratio >= 0.6) {
+            lines.push(`Confiança na equipe ${behavior.trust.done.length}/${behavior.trust.total}. Você é oficialmente uma “pessoa de relações”, que em RH significa “pare de compartilhar seus sentimentos”.`);
+        }
+        if (sweetExit.score != null && sweetExit.score >= sweetExit.threshold && relationship !== 'Invisigal (Courtney)') {
+            lines.push(`Sweet Exit ${sweetExit.score}: tensão romântica suficiente para uma série de streaming, e mesmo assim aqui estamos.`);
+        }
+        if (choices.narrative > 0) {
+            lines.push(`${choices.narrative} escolhas de diálogo registradas. Você usa essa roda de diálogo como se tivesse cartão fidelidade.`);
+        }
+        if (!lines.length) lines.push('Dados insuficientes para uma zoeira. O RH vai assumir o pior.');
+        return lines;
+    }
+
     function buildHrVerdicts(summary) {
+        if (uiLanguage === 'pt-BR') return buildHrVerdictsPt(summary);
         const { alignment, mentor, sweetExit, relationship, behavior, team, choices, visiOutcome } = summary;
         const lines = [];
         const hero = alignment.hero ?? 0;
@@ -2513,6 +2574,88 @@
         },
     };
 
+    const PT_EXACT = new Map();
+    for (const [english, portuguese] of Object.entries({ ...pt_game_texts, ...pt_ui_texts, ...pt_trophy_texts })) {
+        PT_EXACT.set(english.replace(/\s+/g, ' ').trim(), portuguese);
+    }
+    const originalTextNodes = new Map();
+    let ptObserver = null;
+    let localizingNow = false;
+
+    function translateCoreText(core) {
+        if (!core || !/[A-Za-z]/.test(core)) return core;
+        const direct = PT_EXACT.get(core.replace(/\s+/g, ' ').trim());
+        if (direct != null) return direct;
+        for (const [pattern, replacement] of pt_ui_patterns) {
+            if (pattern.test(core)) return core.replace(pattern, replacement);
+        }
+        return core;
+    }
+
+    function isSkippedTranslationParent(parent) {
+        if (!parent || parent.nodeType !== Node.ELEMENT_NODE) return false;
+        return Boolean(parent.closest('script, style, noscript, textarea, code, svg'));
+    }
+
+    function localizeTextNode(node) {
+        if (!node || node.nodeType !== Node.TEXT_NODE) return;
+        if (originalTextNodes.has(node)) return;
+        if (isSkippedTranslationParent(node.parentElement)) return;
+        const original = node.nodeValue;
+        if (!original || !/[A-Za-z]/.test(original)) return;
+        const match = /^(\s*)(.*?)(\s*)$/s.exec(original);
+        const core = match?.[2] ?? original;
+        const translated = translateCoreText(core);
+        if (translated !== core) {
+            originalTextNodes.set(node, original);
+            node.nodeValue = `${match?.[1] ?? ''}${translated}${match?.[3] ?? ''}`;
+        }
+    }
+
+    function localizeSubtree(root) {
+        if (!root) return;
+        localizingNow = true;
+        try {
+            if (root.nodeType === Node.TEXT_NODE) {
+                localizeTextNode(root);
+                return;
+            }
+            if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            let node;
+            while ((node = walker.nextNode())) localizeTextNode(node);
+        } finally {
+            localizingNow = false;
+        }
+    }
+
+    function restoreLocalizedTexts() {
+        for (const [node, original] of originalTextNodes) {
+            if (node.isConnected) node.nodeValue = original;
+        }
+        originalTextNodes.clear();
+    }
+
+    function startPtObserver() {
+        if (ptObserver || uiLanguage !== 'pt-BR') return;
+        ptObserver = new MutationObserver(mutations => {
+            if (uiLanguage !== 'pt-BR' || localizingNow) return;
+            for (const mutation of mutations) {
+                if (mutation.type === 'childList') {
+                    mutation.addedNodes.forEach(node => localizeSubtree(node));
+                }
+            }
+        });
+        ptObserver.observe(document.body, { childList: true, subtree: true });
+    }
+
+    function stopPtObserver() {
+        if (ptObserver) {
+            ptObserver.disconnect();
+            ptObserver = null;
+        }
+    }
+
     function applyLanguage() {
         const strings = UI_TEXT[uiLanguage] || UI_TEXT.en;
         document.documentElement.lang = uiLanguage;
@@ -2592,11 +2735,32 @@
         if (sortValueBtn) sortValueBtn.innerHTML = `${escapeHtml(strings.sortStatValue)} <span id="sortValueIcon"></span>`;
         setText('.stats-footnote', strings.statsFoot);
         setText('.page-footer > span', strings.footer);
-        if (allChoices.length || choicesList?.children.length) {
-            renderChoiceEpisodeFilters();
-            renderChoiceSpeakerFilter();
-            renderChoicesContextSummary();
-            renderChoicesList();
+        if (uiLanguage === 'pt-BR') {
+            if (Object.keys(allStats).length) {
+                renderProfile(allStats);
+                renderProfileAnalysis(allStats, allChoices);
+            }
+            if (allChoices.length || choicesList?.children.length) {
+                renderChoiceEpisodeFilters();
+                renderChoiceSpeakerFilter();
+                renderChoicesContextSummary();
+                renderChoicesList();
+            }
+            localizeSubtree(document.body);
+            startPtObserver();
+        } else {
+            stopPtObserver();
+            if (Object.keys(allStats).length) {
+                renderProfile(allStats);
+                renderProfileAnalysis(allStats, allChoices);
+            }
+            if (allChoices.length || choicesList?.children.length) {
+                renderChoiceEpisodeFilters();
+                renderChoiceSpeakerFilter();
+                renderChoicesContextSummary();
+                renderChoicesList();
+            }
+            restoreLocalizedTexts();
         }
     }
 
@@ -2865,7 +3029,7 @@
         uiLanguage = uiLanguage === 'en' ? 'pt-BR' : 'en';
         try { localStorage.setItem('sdn-lang', uiLanguage); } catch {}
         applyLanguage();
-        showToast(uiLanguage === 'pt-BR' ? 'Interface em português. Piadas do RH seguem no idioma original.' : 'Interface back to English.');
+        showToast(uiLanguage === 'pt-BR' ? 'Interface em português. Diálogos oficiais do jogo traduzidos pela localização pt-BR.' : 'Interface back to English.');
     });
     try {
         if (localStorage.getItem('sdn-lang') === 'pt-BR') {

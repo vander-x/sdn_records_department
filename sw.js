@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sdn-records-v30';
+const CACHE_NAME = 'sdn-records-v31';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -16,6 +16,9 @@ const CORE_ASSETS = [
     './trophy_catalog.js',
     './trophy_logic.js',
     './player_profile.js',
+    './pt_game_texts.js',
+    './pt_ui_texts.js',
+    './pt_trophy_texts.js',
     './gvas_parser/sav_reader.js',
     './gvas_parser/sav_properties.js',
     './gvas_parser/permalink_map.js',

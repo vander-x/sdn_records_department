@@ -208,6 +208,8 @@ try {
             png: window.__png,
             lang: document.documentElement.lang,
             ptTab: document.querySelector('.paper-tab[data-tab="trophy-case"]')?.textContent,
+            ptChoice: document.querySelector('#choicesList .choice-picked-text')?.textContent?.trim(),
+            ptProfileLabel: document.querySelector('#tab-profile-analysis .analysis-kicker')?.textContent,
         });
     })()`));
     await evalJs(`document.getElementById('langToggleBtn').click(); true`);
@@ -218,6 +220,8 @@ try {
     if (!state.guardedTitles.every(title => /Episode (1|2)\b/.test(title))) throw new Error(`Spoiler guard leaked: ${state.guardedTitles.join(', ')}`);
     if (state.png.clicked !== 'dispatch-profile-card.png' || state.png.size < 1000) throw new Error(`PNG export failed: ${JSON.stringify(state.png)}`);
     if (state.lang !== 'pt-BR' || state.ptTab !== 'Troféus') throw new Error('PT-BR toggle failed');
+    if (state.ptProfileLabel !== 'Final do Robert') throw new Error(`PT-BR dynamic analysis not translated: ${state.ptProfileLabel}`);
+    if (!state.ptChoice || /^[A-Za-z ]+$/.test(state.ptChoice) && state.ptChoice === 'He\'s gone.') throw new Error(`PT-BR game choice not translated: ${state.ptChoice}`);
     if (exceptions.length) throw new Error(`Page exceptions: ${exceptions.join('; ')}`);
     console.log(`ok: browser smoke passed (persona ${state.persona}, ${state.defaultChoices} choices, ${state.plannerCards} planner options, PNG ${state.png.size} bytes)`);
 } finally {

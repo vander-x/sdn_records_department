@@ -119,7 +119,7 @@ Audits every official Dispatch achievement/trophy against data actually stored i
 - **MD** — download a Markdown dossier summary.
 - **PNG** — export a 1200×630 shareable profile card (ending, core counters, HR verdict, derived-trophy count) drawn locally on canvas; no save file included.
 - **Print** — dedicated print CSS for a clean PDF-friendly view.
-- **PT-BR interface toggle** — header language button switches the app chrome and main controls to Portuguese; game dialogue and HR copy remain in their original English.
+- **Full PT-BR toggle** — header language button switches the whole app to Portuguese: app chrome, dynamic analysis cards, HR verdicts, trophy copy, Player Persona, planner labels, and in-game dialogue choices/contexts translated from Dispatch's official `pt-BR` PO localization files. Toggling back restores the original English DOM without reloading.
 - **PWA / offline** — manifest + service worker with network-first cache fallback.
 
 ## Why Trust It?
@@ -165,6 +165,7 @@ Expected output:
 ok: 426 options, 189 node scenes, 402 global stats, personality + extraction cases passed
 ok: 36 trophies, base 15/9/12 earned/locked/unknown
 ok: player profile cases passed (ESTP / ENFJ / unknown-safe)
+ok: pt-BR passed (500 game lines, 263 UI strings, 122 trophy strings)
 ok: browser smoke passed (persona ESFJ, 4 choices, 450 planner options, PNG ... bytes)
 ```
 
@@ -176,6 +177,7 @@ The suites cover:
 - Personality threshold logic (Hero/Antihero/Everyman/ties/unknown)
 - Trophy derivation (36 unique trophies, exclusive branches, community-choice handling, empty/minimal gameplay records)
 - Player Persona derivation (node-normalized pick rate, ESTP/ENFJ fixtures, unknown-safe `????` fallback, confidence/sample metadata)
+- pt-BR coverage: every catalog option text and node context maps to official game localization, plus UI/trophy dictionary validation and placeholder completeness
 - Malformed/missing `SGP_`/`PHD_` records fail safely to empty defaults
 - Browser smoke test (`tests/browser_smoke.mjs`, runs in CI with Chrome): loads a synthetic permalink, verifies Player Persona, Dialogue Choices, Choice Planner, Spoiler Guard, PNG export and the PT-BR toggle with zero uncaught exceptions
 
@@ -201,7 +203,7 @@ The reference save was also verified in headless Chrome: all tabs render, 123 na
 - **Global pick rates are a static snapshot:** offline percentages can drift over time, especially the dynamic "least popular" donut/store trophies.
 - **Permalink scope:** includes tracked stats and node-aware choice IDs, not raw `SGP_`/`PHD_` gameplay records; gameplay trophies therefore show as **Not in save** when opened from a permalink.
 - **Player Persona accuracy:** the MBTI-inspired persona is fan-made gameplay entertainment, not a validated psychometric instrument. Each axis names the actual save signal it uses and shows sample size/confidence; the 4-letter code is decorative shorthand.
-- **Language coverage:** the **PT-BR** toggle localizes the interface chrome and main controls; game dialogue, catalog content, and generated HR copy remain in their original English.
+- **Language coverage:** **PT-BR** covers the interface, analysis cards, HR verdicts, trophy copy, Player Persona, planner, and the game's option/context dialogue via the official PO localization files; raw internal stat keys and some speaker names remain as stored in the save.
 - **No cloud sync/account system** and no Steam/PSN integration.
 
 ## Project Layout
@@ -220,6 +222,9 @@ choice_global_stats.js         Static global pick-rate snapshot (402 options)
 trophy_catalog.js              36 official trophy names/requirements/categories
 trophy_logic.js                Save → Earned/Locked/Not-in-save trophy derivation
 player_profile.js              Fan-made MBTI-inspired playstyle axes + archetypes
+pt_game_texts.js               Official pt-BR option/context translations (500 lines)
+pt_ui_texts.js                 pt-BR UI copy, archetypes, trophies + dynamic patterns
+pt_trophy_texts.js             pt-BR official trophy titles/requirements/evidence
 robots.txt, sitemap.xml        Crawl/index metadata for GitHub Pages
 gvas_parser/sav_reader.js      Unreal GVAS .sav reader
 gvas_parser/sav_properties.js  GVAS property parsers (including map key types)
@@ -290,7 +295,7 @@ It targets standard Unreal Engine 4.27 GVAS save files from the PC release of Di
 
 ### Does it have a Portuguese interface or MBTI/personality section?
 
-Yes. The header **PT-BR / EN** button switches the interface chrome and main controls to Portuguese (game dialogue and HR copy stay in English). Profile Analysis includes a **Player Persona (MBTI-inspired, fan-made)** card with evidence-backed playstyle axes, sample counts, confidence tags, and a plain disclaimer that it is not a clinical assessment.
+Yes. The header **PT-BR / EN** button switches the interface, dynamic analysis copy, trophy reasons, Player Persona, planner, and the in-game choices/contexts to Portuguese using the game's official pt-BR localization. Profile Analysis includes a **Player Persona (MBTI-inspired, fan-made)** card with evidence-backed playstyle axes, sample counts, confidence tags, and a plain disclaimer that it is not a clinical assessment.
 
 ### Is it affiliated with AdHoc Studio?
 
@@ -302,5 +307,5 @@ No. This is an unofficial fan project with no connection to or endorsement by Ad
 - **Original SDN Records Department by russiancatfood:** originally published under **The Unlicense**
 - **Choice text catalog (`choice_catalog.js`):** derived from [`earlyboot/dispatch-playerstats`](https://github.com/earlyboot/dispatch-playerstats), **MIT License**, Copyright (c) 2025 ploxxy — full notice in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
 - **Fonts:** Caveat, Orbitron, and Share Tech Mono under the SIL Open Font License (self-hosted in `assets/fonts/`)
-- **Game data and assets:** Dispatch and all related characters, names, images, and dialogue are property of AdHoc Studio. This project is an unofficial fan utility and claims no ownership over game content.
+- **Game data and assets:** Dispatch and all related characters, names, images, and dialogue are property of AdHoc Studio. The in-game pt-BR option/context translations were extracted from Dispatch's official Portuguese localization files and are used here for a fan-made localization. This project is an unofficial fan utility and claims no ownership over game content.
 - **Trophy definitions:** names and requirements are from Dispatch's public Steam/PlayStation trophy list, included for fan reference and save auditing.
