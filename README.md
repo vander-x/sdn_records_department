@@ -39,7 +39,10 @@ python3 -m http.server 8000
 - **Useful numbers, not just raw flags** — Mentor Score, Hero / Antihero, Sweet Exit, terminations, new hires, and relationship status are calculated automatically.
 - **Choice decoding** — `CHOICE_...` records are matched against the option catalog and shown as readable dialogue text. QTE placeholder entries (`SUCCESS`, `Untitled Sequence`, etc.) are skipped for a cleaner list.
 - **Mobile-friendly and keyboard accessible** — responsive layout, focusable upload/drop zone, ARIA tabs with arrow-key navigation, and labelled controls.
-- **Shareable links and JSON export** — the Link button compresses tracked stats and choice IDs into a URL-safe permalink; Export downloads your stats, choices, and profile analysis as JSON. Neither shares your save file.
+- **Shareable links and dossier exports** — the Link button compresses tracked stats and node-aware choice IDs into a URL-safe permalink; Export downloads JSON, MD downloads a Markdown dossier, and Print produces a clean PDF-friendly view. None of them share your save file.
+- **Save comparison** — Compare loads a second local SaveSlot file and shows changed stats plus choices unique to each run.
+- **What-if simulator** — in Profile Analysis, adjust Mentor Score, Sweet Exit, and route flags to test the verified game thresholds (Mentor >= 40, Sweet Exit >= 5) without editing your save.
+- **Richer dialogue cards** — node-accurate preceding lines, speaker labels, scene stills (responsive 640px/320px WebP), specific choice clips where available, and a static snapshot of global pick percentages with fallback when offline.
 - **Installable / offline ready** — includes a web app manifest and service worker (network-first with cache fallback).
 - **Free and open source** — released under the MIT License; original upstream code by russiancatfood was published under the Unlicense, and the choice text catalog derived from `earlyboot/dispatch-playerstats` is MIT (see `THIRD_PARTY_NOTICES.md`).
 

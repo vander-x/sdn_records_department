@@ -48,3 +48,16 @@ Orbitron, Share Tech Mono, and Caveat are distributed under the SIL Open Font Li
 Dispatch and its names, characters, dialogue, images, and other assets are the
 property of AdHoc Studio. This is an unofficial fan-made project and is not
 affiliated with or endorsed by AdHoc Studio.
+
+Choice context lines, speaker labels, and node scene stills were derived from
+the installed game's localization files and story videos (WebM frames converted
+to lightweight 640px/320px WebP). No save file or personal player data is
+included in this repository.
+
+## Global choice percentages
+
+The static percentages in `choice_global_stats.js` are a snapshot captured on
+2026-12-16 from the public dialogue stats pages at
+https://dispatch.ploxxy.dev/dialogue/1 through `/dialogue/8` (data mapped from
+game telemetry by earlyboot/dispatch-playerstats). They are refreshed only by
+regenerating the snapshot and may drift over time.

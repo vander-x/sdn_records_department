@@ -22,7 +22,16 @@
     const savepathPopup  = document.getElementById('savepathPopup');
     const savepathClose  = document.getElementById('savepathClose');
     const exportBtn      = document.getElementById('exportBtn');
+    const exportMdBtn    = document.getElementById('exportMdBtn');
+    const printBtn       = document.getElementById('printBtn');
+    const compareBtn     = document.getElementById('compareBtn');
+    const compareInput   = document.getElementById('compareInput');
+    const comparePanel   = document.getElementById('comparePanel');
     const choiceSearch   = document.getElementById('choiceSearch');
+    const choiceSpeakerFilter = document.getElementById('choiceSpeakerFilter');
+    const choiceSort     = document.getElementById('choiceSort');
+    const onlyContext    = document.getElementById('onlyContext');
+    const onlySpecificImage = document.getElementById('onlySpecificImage');
     const showQte        = document.getElementById('showQte');
     const choicesCount   = document.getElementById('choicesCount');
     const choicesList    = document.getElementById('choicesList');
@@ -59,6 +68,8 @@
     let currentVerdictIndex = 0;
     let lastProfileSummary = null;
     let toastTimer = null;
+    let compareSave = null;
+    let lightboxReturnFocus = null;
 
     let milestoneEpisodeFilter = 'all';
     const milestoneCollapsedEpisodes = new Set();
@@ -181,6 +192,32 @@
         errorMessage.textContent = message;
     }
 
+    async function parseSaveFile(file) {
+        const buffer = await file.arrayBuffer();
+        const properties = new SavReader(buffer).readWholeBuffer();
+        const stats = {};
+
+        for (const prop of properties) {
+            if (prop.type === "ArrayProperty" && prop.name === "SceneSnapshots") {
+                for (let i = 0; i < prop.value.length; i++) {
+                    for (let j = 0; j < prop.value[i][1].value.length; j++) {
+                        const name  = prop.value[i][1].value[j][0];
+                        const value = prop.value[i][1].value[j][1][0].value;
+                        if (name.startsWith("BV_") || name.startsWith("NV_")) {
+                            const view      = new DataView(new Uint8Array(value).buffer);
+                            const converted = parseInt(view.getFloat32(4, true));
+                            // Keep the last value from the file (chronological save data).
+                            stats[name] = converted;
+                        }
+                    }
+                }
+            }
+        }
+
+        const choices = await extractPlayerChoices(properties);
+        return { stats, choices };
+    }
+
     async function processFile(file) {
         if (!file) return;
         fileNameEl.textContent = file.name;
@@ -199,28 +236,12 @@
         blinkLED(450);
 
         try {
-            const buffer = await file.arrayBuffer();
-            const properties = new SavReader(buffer).readWholeBuffer();
-            const stats = {};
-
-            for (const prop of properties) {
-                if (prop.type === "ArrayProperty" && prop.name === "SceneSnapshots") {
-                    for (let i = 0; i < prop.value.length; i++) {
-                        for (let j = 0; j < prop.value[i][1].value.length; j++) {
-                            const name  = prop.value[i][1].value[j][0];
-                            const value = prop.value[i][1].value[j][1][0].value;
-                            if (name.startsWith("BV_") || name.startsWith("NV_")) {
-                                const view      = new DataView(new Uint8Array(value).buffer);
-                                const converted = parseInt(view.getFloat32(4, true));
-                                // Keep the last value from the file (chronological save data).
-                                stats[name] = converted;
-                            }
-                        }
-                    }
-                }
+            const { stats, choices } = await parseSaveFile(file);
+            compareSave = null;
+            if (comparePanel) {
+                comparePanel.classList.add('d-none');
+                comparePanel.innerHTML = '';
             }
-
-            const choices = await extractPlayerChoices(properties);
             uploadZone.classList.add('d-none');
             savepathHint.classList.add('d-none');
             fileInfoSection.classList.remove('d-none');
@@ -741,9 +762,35 @@
     function renderChoices(choices) {
         allChoices = choices ?? [];
         selectedChoiceEpisode = 'all';
+        if (choiceSpeakerFilter) choiceSpeakerFilter.value = 'all';
+        if (choiceSort) choiceSort.value = 'chronological';
+        if (onlyContext) onlyContext.checked = false;
+        if (onlySpecificImage) onlySpecificImage.checked = false;
         renderChoiceEpisodeFilters();
+        renderChoiceSpeakerFilter();
         renderChoicesContextSummary();
         renderChoicesList();
+    }
+
+    function renderChoiceSpeakerFilter() {
+        if (!choiceSpeakerFilter) return;
+        const current = choiceSpeakerFilter.value || 'all';
+        const speakers = [...new Set(allChoices
+            .filter(c => c.text == null || !CHOICE_PLACEHOLDERS.has(c.text))
+            .map(c => c.speaker)
+            .filter(Boolean))]
+            .sort((a, b) => a.localeCompare(b));
+        choiceSpeakerFilter.innerHTML = '<option value="all">All speakers</option>' + speakers
+            .map(speaker => `<option value="${escapeHtml(speaker)}">${escapeHtml(speaker)}</option>`)
+            .join('');
+        choiceSpeakerFilter.value = speakers.includes(current) ? current : 'all';
+    }
+
+    function thumbSrcset(src) {
+        if (!src) return '';
+        if (src.includes('/scenes/')) return `${src.replace('/scenes/', '/scenes-320/')} 320w, ${src} 640w`;
+        if (src.includes('/choices/')) return `${src.replace('/choices/', '/choices-320/')} 320w, ${src} 640w`;
+        return '';
     }
 
     function renderChoicesContextSummary() {
@@ -781,15 +828,23 @@
         const query = (choiceSearch?.value || '').trim().toLowerCase();
         const includePlaceholders = Boolean(showQte?.checked);
         const contextEnabled = showContext ? Boolean(showContext.checked) : true;
+        const speakerFilter = choiceSpeakerFilter?.value || 'all';
+        const requireContext = Boolean(onlyContext?.checked);
+        const requireSpecificImage = Boolean(onlySpecificImage?.checked);
+        const sortMode = choiceSort?.value || 'chronological';
         const filtered = allChoices.filter(choice => {
             const isPlaceholder = choice.text != null && CHOICE_PLACEHOLDERS.has(choice.text);
             if (isPlaceholder && !includePlaceholders) return false;
             if (selectedChoiceEpisode !== 'all' && choice.episode !== selectedChoiceEpisode) return false;
+            if (speakerFilter !== 'all' && choice.speaker !== speakerFilter) return false;
+            if (requireContext && !choice.context) return false;
+            if (requireSpecificImage && !choice.imageSpecific) return false;
             if (!query) return true;
             const haystack = [
                 choice.text,
                 choice.context,
                 choice.speaker,
+                choice.globalStats?.text,
                 choice.episode ? `episode ${choice.episode}` : '',
                 formatNodeLabel(choice.node),
             ].filter(Boolean).join(' ').toLowerCase();
@@ -800,8 +855,17 @@
             choicesCount.textContent = `${filtered.length} choice${filtered.length === 1 ? '' : 's'}`;
         }
 
+        const ordered = filtered.slice();
+        if (sortMode === 'episode') {
+            ordered.sort((a, b) =>
+                (a.episode ?? 0) - (b.episode ?? 0) ||
+                String(a.node || '').localeCompare(String(b.node || '')) ||
+                String(a.text || '').localeCompare(String(b.text || ''))
+            );
+        }
+
         const byEpisode = new Map();
-        for (const choice of filtered) {
+        for (const choice of ordered) {
             if (!byEpisode.has(choice.episode)) byEpisode.set(choice.episode, []);
             byEpisode.get(choice.episode).push(choice);
         }
@@ -822,7 +886,8 @@
                 if (choice.image) {
                     const imageSrc = escapeHtml(choice.image);
                     const sceneTitle = cleanChoiceText(choice.text || 'Scene');
-                    imageHtml = `<button type="button" class="choice-scene-thumb" data-image="${imageSrc}" data-title="${escapeHtml(sceneTitle)}" data-episode="${escapeHtml(scene || (choice.episode ? `EP ${choice.episode}` : 'SDN RECORDS'))}" aria-label="Enlarge scene: ${escapeHtml(sceneTitle)}"><img src="${imageSrc}" alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">Scene</span></button>`;
+                    const srcset = thumbSrcset(choice.image);
+                    imageHtml = `<button type="button" class="choice-scene-thumb" data-image="${imageSrc}" data-title="${escapeHtml(sceneTitle)}" data-episode="${escapeHtml(scene || (choice.episode ? `EP ${choice.episode}` : 'SDN RECORDS'))}" aria-label="Enlarge scene: ${escapeHtml(sceneTitle)}"><img src="${imageSrc}"${srcset ? ` srcset="${escapeHtml(srcset)}" sizes="(max-width: 620px) 340px, 168px"` : ''} alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">Scene</span></button>`;
                 }
                 let contextHtml = '';
                 if (contextEnabled) {
@@ -838,12 +903,16 @@
                         </div>`;
                     }
                 }
+                const globalHtml = choice.globalStats
+                    ? `<span class="choice-global-stat">${escapeHtml(choice.globalStats.text || `${choice.globalStats.percent}% of players picked this.`)}</span>`
+                    : '';
                 return `<li class="choice-card${contextEnabled ? '' : ' choice-card--compact'}${choice.image ? ' choice-card--with-image' : ''}${known ? '' : ' choice-card--unknown'}">
                     ${imageHtml}
                     ${contextHtml}
                     <div class="choice-picked">
                         <span class="choice-picked-label">You picked</span>
                         <span class="choice-picked-text${known ? '' : ' choice-unknown'}">${pickedHtml}</span>
+                        ${globalHtml}
                     </div>
                 </li>`;
             }).join('');
@@ -867,6 +936,10 @@
     showContext?.addEventListener('change', () => renderChoicesList());
     choiceSearch?.addEventListener('input', () => renderChoicesList());
     showQte?.addEventListener('change', () => renderChoicesList());
+    choiceSpeakerFilter?.addEventListener('change', () => renderChoicesList());
+    choiceSort?.addEventListener('change', () => renderChoicesList());
+    onlyContext?.addEventListener('change', () => renderChoicesList());
+    onlySpecificImage?.addEventListener('change', () => renderChoicesList());
 
     function numberOrNull(value) {
         if (value == null || value === '') return null;
@@ -1154,6 +1227,77 @@
         ].join('\n');
     }
 
+    function renderWhatIfCard(stats) {
+        const clamp = (value, max) => Math.max(0, Math.min(max, Number(value) || 0));
+        const mentor = clamp(stats['NV_RobertMentorCounter'], 60);
+        const sweet = clamp(stats['NV_SweetExitCounter'], 15);
+        const checked = key => stats[key] === 1 ? ' checked' : '';
+        return `<article class="analysis-card analysis-card--wide what-if-card">
+            <div class="analysis-kicker">What-if simulator</div>
+            <p class="analysis-copy">Nudge the flags behind the main thresholds to see how the route readout changes. Fan-made model; it does not simulate every branch in the game.</p>
+            <div class="what-if-grid">
+                <label class="what-if-range">Mentor Score <strong id="whatIfMentorVal">${mentor}</strong>
+                    <input type="range" id="whatIfMentor" min="0" max="60" step="1" value="${mentor}">
+                </label>
+                <label class="what-if-range">Sweet Exit <strong id="whatIfSweetVal">${sweet}</strong>
+                    <input type="range" id="whatIfSweet" min="0" max="15" step="1" value="${sweet}">
+                </label>
+                <label class="what-if-check"><input type="checkbox" id="whatIfGoodOverride"${checked('BV_Visi_Good_Override')}> Visi Good Override</label>
+                <label class="what-if-check"><input type="checkbox" id="whatIfBadOverride"${checked('BV_Visi_Bad_Override')}> Visi Bad Override</label>
+                <label class="what-if-check"><input type="checkbox" id="whatIfLeanedIn"${checked('BV_Leaned In')}> Leaned In (Visi)</label>
+                <label class="what-if-check"><input type="checkbox" id="whatIfChoseInvisigal"${checked('BV_Chose Invisigal')}> Chose Invisigal (date)</label>
+                <label class="what-if-check"><input type="checkbox" id="whatIfKissedBlazer"${checked('BV_104 Kissed Blazer')}> Kissed Blazer</label>
+                <label class="what-if-check"><input type="checkbox" id="whatIfBackedOut"${checked('BV_BackedOutBlazer')}> Backed out (Blazer)</label>
+            </div>
+            <div class="what-if-result" id="whatIfResult" aria-live="polite"></div>
+            <div class="what-if-actions">
+                <button type="button" class="btn-mini" id="whatIfResetBtn">↻ Reset to save values</button>
+            </div>
+        </article>`;
+    }
+
+    function updateWhatIf() {
+        const result = document.getElementById('whatIfResult');
+        if (!result) return;
+        const sim = { ...allStats };
+        const mentor = Number(document.getElementById('whatIfMentor')?.value ?? 0);
+        const sweet = Number(document.getElementById('whatIfSweet')?.value ?? 0);
+        const mentorVal = document.getElementById('whatIfMentorVal');
+        const sweetVal = document.getElementById('whatIfSweetVal');
+        if (mentorVal) mentorVal.textContent = mentor;
+        if (sweetVal) sweetVal.textContent = sweet;
+        sim['NV_RobertMentorCounter'] = mentor;
+        sim['NV_SweetExitCounter'] = sweet;
+        const flag = id => document.getElementById(id)?.checked ? 1 : 0;
+        sim['BV_Visi_Good_Override'] = flag('whatIfGoodOverride');
+        sim['BV_Visi_Bad_Override'] = flag('whatIfBadOverride');
+        sim['BV_Leaned In'] = flag('whatIfLeanedIn');
+        sim['BV_Chose Invisigal'] = flag('whatIfChoseInvisigal');
+        sim['BV_104 Kissed Blazer'] = flag('whatIfKissedBlazer');
+        sim['BV_BackedOutBlazer'] = flag('whatIfBackedOut');
+        const visiGood = ((mentor >= MENTOR_HERO_THRESHOLD) || sim['BV_Visi_Good_Override'] === 1) && sim['BV_Visi_Bad_Override'] !== 1;
+        const route = relationshipStatus(sim);
+        const sweetAvailable = sweet >= SWEET_EXIT_THRESHOLD;
+        result.innerHTML = `<span class="analysis-summary-pill">Visi: ${visiGood ? 'Hero path' : 'Villain path'}</span>
+            <span class="analysis-summary-pill">Route: ${escapeHtml(route)}</span>
+            <span class="analysis-summary-pill">Sweet Exit: ${sweetAvailable ? 'Available' : 'Locked'}</span>`;
+    }
+
+    function resetWhatIf() {
+        const stats = allStats;
+        const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
+        const check = (id, key) => { const el = document.getElementById(id); if (el) el.checked = stats[key] === 1; };
+        set('whatIfMentor', Math.max(0, Math.min(60, Number(stats['NV_RobertMentorCounter']) || 0)));
+        set('whatIfSweet', Math.max(0, Math.min(15, Number(stats['NV_SweetExitCounter']) || 0)));
+        check('whatIfGoodOverride', 'BV_Visi_Good_Override');
+        check('whatIfBadOverride', 'BV_Visi_Bad_Override');
+        check('whatIfLeanedIn', 'BV_Leaned In');
+        check('whatIfChoseInvisigal', 'BV_Chose Invisigal');
+        check('whatIfKissedBlazer', 'BV_104 Kissed Blazer');
+        check('whatIfBackedOut', 'BV_BackedOutBlazer');
+        updateWhatIf();
+    }
+
     function renderProfileAnalysis(stats, choices) {
         const el = document.getElementById('tab-profile-analysis');
         if (!el) return;
@@ -1230,6 +1374,7 @@
                     <div class="analysis-kicker">Profile readout</div>
                     <ul class="analysis-insights">${insights.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
                 </article>
+                ${renderWhatIfCard(stats)}
                 <article class="analysis-card analysis-card--wide">
                     <div class="analysis-kicker">Narrative dialogue choices by episode</div>
                     <p class="analysis-copy">${summary.choices.narrative} narrative choice${summary.choices.narrative === 1 ? '' : 's'}${summary.choices.technical ? ` · ${summary.choices.technical} QTE/technical entries hidden by default` : ''}</p>
@@ -1237,6 +1382,7 @@
                 </article>
             </div>
         </div>`;
+        updateWhatIf();
     }
 
     function resetToUpload() {
@@ -1259,6 +1405,12 @@
         if (choicesCount) choicesCount.textContent = '0 choices';
         if (choicesContextSummary) choicesContextSummary.innerHTML = '';
         if (showContext) showContext.checked = true;
+        if (onlyContext) onlyContext.checked = false;
+        if (onlySpecificImage) onlySpecificImage.checked = false;
+        if (choiceSpeakerFilter) choiceSpeakerFilter.value = 'all';
+        if (choiceSort) choiceSort.value = 'chronological';
+        if (compareInput) compareInput.value = '';
+        closeComparePanel();
         closeLightbox();
         allStats = {};
         allChoices = [];
@@ -1400,6 +1552,132 @@
         showToast('Dossier exported. File it in triplicate.');
     }
 
+    function buildMarkdownDossier() {
+        if (!lastProfileSummary) return '';
+        const s = lastProfileSummary;
+        const lines = [
+            '# SDN Records Department — Personnel File',
+            '',
+            `- Source: ${fileNameEl.textContent || 'unknown'}`,
+            `- Alignment: ${s.alignment.label} (Hero ${s.alignment.hero ?? '—'} / Antihero ${s.alignment.antihero ?? '—'})`,
+            `- Mentor Score: ${s.mentor.score ?? '—'}/${s.mentor.threshold}`,
+            `- Sweet Exit: ${s.sweetExit.score ?? '—'}/${s.sweetExit.threshold}`,
+            `- Relationship: ${s.relationship ?? 'Unknown'}`,
+            `- Visi outcome: ${s.visiOutcome ?? 'Unknown'}`,
+            `- HR verdict: ${currentHrVerdicts[currentVerdictIndex] ?? ''}`,
+            '',
+            '## Dialogue choices',
+        ];
+        const narrative = allChoices.filter(c => c.text == null || !CHOICE_PLACEHOLDERS.has(c.text));
+        if (!narrative.length) lines.push('', '_No narrative dialogue choices loaded._');
+        const byEpisode = new Map();
+        for (const choice of narrative) {
+            if (!byEpisode.has(choice.episode)) byEpisode.set(choice.episode, []);
+            byEpisode.get(choice.episode).push(choice);
+        }
+        for (const episode of [...byEpisode.keys()].sort((a, b) => a - b)) {
+            lines.push('', `### Episode ${episode || 'Other'}`);
+            for (const choice of byEpisode.get(episode)) {
+                const picked = cleanChoiceText(choice.text || `Unknown (${choice.optionId})`);
+                lines.push(`- **You picked:** ${picked}`);
+                if (choice.context) lines.push(`  - ${formatSpeaker(choice.speaker)}: ${cleanChoiceText(choice.context)}`);
+                if (choice.globalStats) lines.push(`  - Global: ${choice.globalStats.text || `${choice.globalStats.percent}% of players picked this.`}`);
+            }
+        }
+        return lines.join('\n');
+    }
+
+    function downloadMarkdown() {
+        if (!lastProfileSummary) return;
+        const blob = new Blob([buildMarkdownDossier()], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'dispatch-dossier.md';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+        showToast('Markdown dossier exported. HR prefers bullet points.');
+    }
+
+    async function processCompareFile(file) {
+        if (!file) return;
+        if (!file.name.toLowerCase().endsWith('.sav')) {
+            showToast('Compare needs a Dispatch .sav file. HR rejects everything else.');
+            return;
+        }
+        if (file.size > 50 * 1024 * 1024) {
+            showToast('That comparison file is too large to be a Dispatch save.');
+            return;
+        }
+        try {
+            blinkLED(350);
+            const { stats, choices } = await parseSaveFile(file);
+            compareSave = { fileName: file.name, stats, choices };
+            renderComparePanel();
+            showToast(`Compared with ${file.name}. Differences filed as evidence.`);
+        } catch (err) {
+            showToast(`Comparison failed: ${err?.message || String(err)}`);
+        }
+    }
+
+    function closeComparePanel() {
+        compareSave = null;
+        if (comparePanel) {
+            comparePanel.classList.add('d-none');
+            comparePanel.innerHTML = '';
+        }
+    }
+
+    function renderComparePanel() {
+        if (!comparePanel) return;
+        if (!compareSave) {
+            closeComparePanel();
+            return;
+        }
+        const statKeys = [...new Set([...Object.keys(allStats), ...Object.keys(compareSave.stats)])].sort();
+        const changedStats = statKeys.filter(key => (allStats[key] ?? null) !== (compareSave.stats[key] ?? null));
+        const keyOf = c => `${c.node || ''}:${c.optionId}`;
+        const currentChoices = new Map(allChoices.map(c => [keyOf(c), c]));
+        const otherChoices = new Map(compareSave.choices.map(c => [keyOf(c), c]));
+        const onlyInOther = [...otherChoices.entries()].filter(([k]) => !currentChoices.has(k)).map(([, c]) => c);
+        const onlyInCurrent = [...currentChoices.entries()].filter(([k]) => !otherChoices.has(k)).map(([, c]) => c);
+        const statRows = changedStats.map(key => `<tr><td><code>${escapeHtml(sanitizeName(key))}</code></td><td>${escapeHtml(String(allStats[key] ?? '—'))}</td><td>${escapeHtml(String(compareSave.stats[key] ?? '—'))}</td></tr>`).join('');
+        const choiceList = (items, className) => items.length
+            ? `<ul class="compare-choice-list ${className}">${items.map(c => {
+                const label = cleanChoiceText(c.text || `Unknown (${c.optionId})`);
+                const ep = c.episode ? `EP ${c.episode}` : 'Other';
+                return `<li><span class="analysis-signal-ep">${escapeHtml(ep)}</span> ${escapeHtml(label)}</li>`;
+            }).join('')}</ul>`
+            : '<div class="analysis-empty">None.</div>';
+        comparePanel.innerHTML = `<div class="compare-head">
+                <div>
+                    <div class="analysis-kicker">Save comparison</div>
+                    <div class="compare-title">${escapeHtml(fileNameEl.textContent || 'Current save')} <span>vs</span> ${escapeHtml(compareSave.fileName)}</div>
+                </div>
+                <button type="button" class="btn-mini" id="compareCloseBtn" aria-label="Close comparison">✕ Close</button>
+            </div>
+            <div class="compare-summary">
+                <span class="analysis-summary-pill">${changedStats.length} stat change${changedStats.length === 1 ? '' : 's'}</span>
+                <span class="analysis-summary-pill">${onlyInOther.length} choice${onlyInOther.length === 1 ? '' : 's'} only in ${escapeHtml(compareSave.fileName)}</span>
+                <span class="analysis-summary-pill">${onlyInCurrent.length} choice${onlyInCurrent.length === 1 ? '' : 's'} only in current</span>
+            </div>
+            <div class="compare-grid">
+                <div>
+                    <div class="analysis-kicker">Changed stats</div>
+                    ${changedStats.length ? `<div class="table-scroll"><table class="compare-table"><thead><tr><th>Stat</th><th>Current</th><th>Other</th></tr></thead><tbody>${statRows}</tbody></table></div>` : '<div class="analysis-empty">No stat differences. Suspiciously consistent.</div>'}
+                </div>
+                <div>
+                    <div class="analysis-kicker">Only in ${escapeHtml(compareSave.fileName)}</div>
+                    ${choiceList(onlyInOther, 'is-added')}
+                    <div class="analysis-kicker compare-kicker-gap">Only in current save</div>
+                    ${choiceList(onlyInCurrent, 'is-removed')}
+                </div>
+            </div>`;
+        comparePanel.classList.remove('d-none');
+    }
+
     function refreshTickerLines() {
         const lines = [...BASE_TICKER_LINES];
         const summary = lastProfileSummary;
@@ -1506,6 +1784,7 @@
 
     function openLightbox({ image, title, episode }) {
         if (!imageLightbox) return;
+        lightboxReturnFocus = document.activeElement;
         lightboxImage.src = image;
         lightboxImage.alt = title;
         lightboxTitle.textContent = title;
@@ -1520,11 +1799,17 @@
         imageLightbox.classList.add('d-none');
         document.body.classList.remove('lightbox-open');
         lightboxImage.src = '';
+        if (lightboxReturnFocus?.focus) lightboxReturnFocus.focus();
+        lightboxReturnFocus = null;
     }
 
     document.addEventListener('click', (e) => {
         if (e.target.closest('[data-close-lightbox]') || e.target.closest('#lightboxClose')) {
             closeLightbox();
+            return;
+        }
+        if (e.target.closest('#compareCloseBtn')) {
+            closeComparePanel();
             return;
         }
         const item = e.target.closest('.journey-item--clickable, .choice-scene-thumb');
@@ -1534,8 +1819,26 @@
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && imageLightbox && !imageLightbox.classList.contains('d-none')) {
-            closeLightbox();
+        if (imageLightbox && !imageLightbox.classList.contains('d-none')) {
+            if (e.key === 'Escape') {
+                closeLightbox();
+                return;
+            }
+            if (e.key === 'Tab') {
+                const focusables = [...imageLightbox.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+                    .filter(el => !el.disabled && el.offsetParent !== null);
+                if (focusables.length) {
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                }
+            }
             return;
         }
         if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.matches?.('.journey-item--clickable')) {
@@ -1546,6 +1849,10 @@
     });
 
     document.getElementById('tab-profile-analysis')?.addEventListener('click', async (e) => {
+        if (e.target.closest('#whatIfResetBtn')) {
+            resetWhatIf();
+            return;
+        }
         if (e.target.closest('#rerollVerdictBtn')) {
             if (currentHrVerdicts.length <= 1) return;
             currentVerdictIndex = (currentVerdictIndex + 1) % currentHrVerdicts.length;
@@ -1563,6 +1870,13 @@
             const ok = await copyText(buildDossierText());
             showToast(ok ? 'Dossier copied. Handle with the appropriate lack of care.' : 'Clipboard blocked. HR will pretend not to notice.');
         }
+    });
+    const profileAnalysisTab = document.getElementById('tab-profile-analysis');
+    profileAnalysisTab?.addEventListener('input', (e) => {
+        if (e.target.closest('#whatIfMentor, #whatIfSweet')) updateWhatIf();
+    });
+    profileAnalysisTab?.addEventListener('change', (e) => {
+        if (e.target.closest('.what-if-card input')) updateWhatIf();
     });
 
     copyPermalinkBtn?.addEventListener('click', async (e) => {
@@ -1585,6 +1899,27 @@
     exportBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
         downloadExport();
+    });
+
+    exportMdBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        downloadMarkdown();
+    });
+
+    printBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.print();
+    });
+
+    compareBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        compareInput?.click();
+    });
+
+    compareInput?.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) processCompareFile(file);
+        e.target.value = '';
     });
 
     permalinkClose.addEventListener('click', (e) => {

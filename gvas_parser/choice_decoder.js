@@ -4,6 +4,7 @@ let choiceNodeCatalogPromise = null;
 let choiceNodeKeysPromise = null;
 let choiceSceneImagesPromise = null;
 let choiceNodeScenesPromise = null;
+let choiceGlobalStatsPromise = null;
 
 export function loadChoiceCatalog() {
     if (!choiceCatalogPromise) {
@@ -38,6 +39,13 @@ function loadChoiceNodeScenes() {
         choiceNodeScenesPromise = import('../choice_node_scenes.js').then(module => module.choice_node_scenes);
     }
     return choiceNodeScenesPromise;
+}
+
+function loadChoiceGlobalStats() {
+    if (!choiceGlobalStatsPromise) {
+        choiceGlobalStatsPromise = import('../choice_global_stats.js').then(module => module.choice_global_stats);
+    }
+    return choiceGlobalStatsPromise;
 }
 
 function sceneImageFor(sceneImages, node, optionId) {
@@ -106,12 +114,13 @@ export function decodeChoiceKeyHex(name) {
 }
 
 export async function extractPlayerChoices(properties) {
-    const [catalog, nodeCatalog, nodeKeys, sceneImages, nodeScenes] = await Promise.all([
+    const [catalog, nodeCatalog, nodeKeys, sceneImages, nodeScenes, globalStats] = await Promise.all([
         loadChoiceCatalog(),
         loadChoiceNodeCatalog(),
         loadChoiceNodeKeys(),
         loadChoiceSceneImages(),
         loadChoiceNodeScenes(),
+        loadChoiceGlobalStats(),
     ]);
     const choices = [];
     const seen = new Set();
@@ -133,6 +142,7 @@ export async function extractPlayerChoices(properties) {
                 const nodeMeta = nodeName ? nodeCatalog[nodeName] : null;
                 const exactMatch = nodeMeta?.options?.includes(optionId);
                 const resolvedNode = exactMatch ? nodeName : (meta?.node ?? null);
+                const specificImage = sceneImageFor(sceneImages, resolvedNode, optionId);
                 choices.push({
                     optionId,
                     text: meta?.text ?? null,
@@ -140,7 +150,9 @@ export async function extractPlayerChoices(properties) {
                     node: resolvedNode,
                     speaker: exactMatch ? (nodeMeta.speaker ?? null) : (meta?.speaker ?? null),
                     context: exactMatch ? (nodeMeta.context ?? null) : (meta?.context ?? null),
-                    image: sceneImageFor(sceneImages, resolvedNode, optionId) ?? nodeSceneFor(nodeScenes, resolvedNode),
+                    image: specificImage ?? nodeSceneFor(nodeScenes, resolvedNode),
+                    imageSpecific: Boolean(specificImage),
+                    globalStats: globalStats?.[optionId] ?? null,
                 });
             }
         }
@@ -168,10 +180,11 @@ export async function encodeChoiceIds(items) {
 
 export async function decodeChoiceIds(encoded) {
     if (!encoded) return [];
-    const [{ catalog, ids, nodeCatalog, nodeIds }, sceneImages, nodeScenes] = await Promise.all([
+    const [{ catalog, ids, nodeCatalog, nodeIds }, sceneImages, nodeScenes, globalStats] = await Promise.all([
         getChoiceIndex(),
         loadChoiceSceneImages(),
         loadChoiceNodeScenes(),
+        loadChoiceGlobalStats(),
     ]);
     const choices = [];
     const seen = new Set();
@@ -188,6 +201,7 @@ export async function decodeChoiceIds(encoded) {
         const dedupeId = exactMatch ? `${nodeName}:${optionId}` : optionId;
         if (seen.has(dedupeId)) continue;
         seen.add(dedupeId);
+        const specificImage = sceneImageFor(sceneImages, resolvedNode, optionId);
         choices.push({
             optionId,
             text: meta.text,
@@ -195,7 +209,9 @@ export async function decodeChoiceIds(encoded) {
             node: resolvedNode,
             speaker: exactMatch ? (nodeMeta.speaker ?? null) : (meta.speaker ?? null),
             context: exactMatch ? (nodeMeta.context ?? null) : (meta.context ?? null),
-            image: sceneImageFor(sceneImages, resolvedNode, optionId) ?? nodeSceneFor(nodeScenes, resolvedNode),
+            image: specificImage ?? nodeSceneFor(nodeScenes, resolvedNode),
+            imageSpecific: Boolean(specificImage),
+            globalStats: globalStats?.[optionId] ?? null,
         });
     }
     return choices;

@@ -200,6 +200,10 @@
                 </div>
             </div>
             <button class="btn-eject" id="exportBtn" title="Download stats, choices, and profile analysis as JSON">&#x2913; Export</button>
+            <button class="btn-eject" id="exportMdBtn" title="Download a Markdown dossier">&#x2913; MD</button>
+            <button class="btn-eject" id="printBtn" title="Print or save this dossier as PDF">&#x2399; Print</button>
+            <button class="btn-eject" id="compareBtn" title="Compare this save with another SaveSlot file">&#x21C4; Compare</button>
+            <input type="file" id="compareInput" class="d-none" accept=".sav" aria-label="Second Dispatch save file for comparison">
             <button class="btn-eject" id="ejectBtn">&#x23CF; Eject</button>
         </div>
 
@@ -256,6 +260,8 @@
                     </div>
                 </div>
 
+                <div id="comparePanel" class="compare-panel d-none" role="region" aria-label="Save comparison"></div>
+
                 <!-- Error -->
                 <div id="errorDisplay" class="d-none" role="alert">
                     <div class="error-head">!! Parse Error</div>
@@ -284,7 +290,14 @@
                     <div class="paper-tab-content" id="tab-dialogue-choices" role="tabpanel" aria-labelledby="tab-btn-dialogue-choices">
                         <div class="choice-toolbar">
                             <input type="search" id="choiceSearch" placeholder="Search choice, speaker, or context..." aria-label="Filter dialogue choices" autocomplete="off">
+                            <select id="choiceSpeakerFilter" class="choice-select" aria-label="Filter by speaker"><option value="all">All speakers</option></select>
+                            <select id="choiceSort" class="choice-select" aria-label="Sort dialogue choices">
+                                <option value="chronological">Save order</option>
+                                <option value="episode">Episode / scene</option>
+                            </select>
                             <label class="choice-toggle"><input type="checkbox" id="showContext" checked> Show context</label>
+                            <label class="choice-toggle"><input type="checkbox" id="onlyContext"> Only with line</label>
+                            <label class="choice-toggle"><input type="checkbox" id="onlySpecificImage"> Only specific stills</label>
                             <label class="choice-toggle"><input type="checkbox" id="showQte"> Show QTE placeholders</label>
                             <span class="choice-count" id="choicesCount">0 choices</span>
                         </div>
