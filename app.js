@@ -26,6 +26,14 @@
     const showQte        = document.getElementById('showQte');
     const choicesCount   = document.getElementById('choicesCount');
     const choicesList    = document.getElementById('choicesList');
+    const choiceEpisodeFilters = document.getElementById('choiceEpisodeFilters');
+    const copyPermalinkBtn = document.getElementById('copyPermalinkBtn');
+    const imageLightbox  = document.getElementById('imageLightbox');
+    const lightboxImage  = document.getElementById('lightboxImage');
+    const lightboxTitle  = document.getElementById('lightboxTitle');
+    const lightboxEpisode = document.getElementById('lightboxEpisode');
+    const lightboxClose  = document.getElementById('lightboxClose');
+    const toast          = document.getElementById('toast');
 
     const profileVars = {
         'NV_RobertMentorCounter': 'pf-mentor-count',
@@ -33,6 +41,11 @@
 
     let allStats = {};
     let allChoices = [];
+    let selectedChoiceEpisode = 'all';
+    let currentHrVerdicts = [];
+    let currentVerdictIndex = 0;
+    let lastProfileSummary = null;
+    let toastTimer = null;
 
     // Verified from game assets:
     // Cond_Visi_Good_Calculation: Var_RobertMentorCounter >= 40.0
@@ -129,7 +142,7 @@
         errorDisplay.classList.add('d-none');
 
         if (!file.name.toLowerCase().endsWith('.sav')) {
-            showFatalError('Please choose a Dispatch .sav file (SaveSlot0.sav, SaveSlot1.sav, etc.).');
+            showFatalError('Please choose a Dispatch .sav file (SaveSlot0.sav, SaveSlot1.sav, etc.). HR rejects everything else on principle.');
             return;
         }
         if (file.size > 50 * 1024 * 1024) {
@@ -388,7 +401,10 @@
         function buildHtml(categories) {
             const filtered = journeyItems.filter(item => categories.includes(item.category));
             let html = '<div class="journey-wrap">';
-            if (!filtered.length) return html + '<div class="journey-empty">No records found.</div></div>';
+            if (!filtered.length) return html + '<div class="journey-empty">No records found. Someone in filing is getting fired.</div></div>';
+            if (filtered.some(item => item.image)) {
+                html += '<div class="journey-hint">Click a milestone to enlarge the evidence photo. HR loves evidence.</div>';
+            }
 
             const byEpisode = new Map();
             for (const item of filtered) {
@@ -400,8 +416,12 @@
                 html += `<div class="journey-episode-title">${escapeHtml(episode)}</div><ul class="journey-list">`;
                 html += items.map(({ title, image }) => {
                     const file = image ? image.split('/').pop() : '';
-                    const img = file ? `<img class="journey-item-img" src="assets/img/choices/${escapeHtml(file)}" alt="" loading="lazy" decoding="async">` : '';
-                    return `<li class="journey-item">${img}<span class="journey-item-text">${escapeHtml(title)}</span></li>`;
+                    const imgSrc = file ? `assets/img/choices/${escapeHtml(file)}` : '';
+                    const img = file ? `<img class="journey-item-img" src="${imgSrc}" alt="" loading="lazy" decoding="async">` : '';
+                    const attrs = imgSrc
+                        ? ` data-image="${imgSrc}" data-title="${escapeHtml(title)}" data-episode="${escapeHtml(episode)}" tabindex="0" role="button" aria-label="Enlarge evidence: ${escapeHtml(title)}"`
+                        : '';
+                    return `<li class="journey-item${imgSrc ? ' journey-item--clickable' : ''}"${attrs}>${img}<span class="journey-item-text">${escapeHtml(title)}</span></li>`;
                 }).join('');
                 html += '</ul>';
             }
@@ -432,7 +452,28 @@
 
     function renderChoices(choices) {
         allChoices = choices ?? [];
+        selectedChoiceEpisode = 'all';
+        renderChoiceEpisodeFilters();
         renderChoicesList();
+    }
+
+    function renderChoiceEpisodeFilters() {
+        if (!choiceEpisodeFilters) return;
+        const episodes = [...new Set(allChoices.filter(c => c.text == null || !CHOICE_PLACEHOLDERS.has(c.text)).map(c => c.episode))]
+            .filter(ep => ep != null)
+            .sort((a, b) => a - b);
+        if (!episodes.length) {
+            choiceEpisodeFilters.innerHTML = '';
+            return;
+        }
+        const buttons = [
+            `<button type="button" class="choice-episode-btn${selectedChoiceEpisode === 'all' ? ' active' : ''}" data-episode="all" aria-pressed="${selectedChoiceEpisode === 'all'}">All</button>`,
+            ...episodes.map(ep => {
+                const active = selectedChoiceEpisode === ep;
+                return `<button type="button" class="choice-episode-btn${active ? ' active' : ''}" data-episode="${ep}" aria-pressed="${active}">EP ${ep}</button>`;
+            }),
+        ];
+        choiceEpisodeFilters.innerHTML = buttons.join('');
     }
 
     function renderChoicesList() {
@@ -442,6 +483,7 @@
         const filtered = allChoices.filter(choice => {
             const isPlaceholder = choice.text != null && CHOICE_PLACEHOLDERS.has(choice.text);
             if (isPlaceholder && !includePlaceholders) return false;
+            if (selectedChoiceEpisode !== 'all' && choice.episode !== selectedChoiceEpisode) return false;
             if (!query) return true;
             const label = choice.text ?? `Unknown choice ${choice.optionId}`;
             return label.toLowerCase().includes(query)
@@ -474,11 +516,19 @@
             html += '</ul>';
         }
         if (!episodes.length) {
-            html += `<div class="journey-empty">${allChoices.length ? 'No dialogue choices match this filter.' : 'No dialogue choices found.'}</div>`;
+            html += `<div class="journey-empty">${allChoices.length ? 'No choices match. Even the interns are confused.' : 'No dialogue choices found. Suspiciously quiet.'}</div>`;
         }
         html += '</div>';
         choicesList.innerHTML = html;
     }
+
+    choiceEpisodeFilters?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-episode]');
+        if (!btn) return;
+        selectedChoiceEpisode = btn.dataset.episode === 'all' ? 'all' : Number(btn.dataset.episode);
+        renderChoiceEpisodeFilters();
+        renderChoicesList();
+    });
 
     choiceSearch?.addEventListener('input', () => renderChoicesList());
     showQte?.addEventListener('change', () => renderChoicesList());
@@ -697,10 +747,85 @@
         </article>`;
     }
 
+    function buildHrVerdicts(summary) {
+        const { alignment, mentor, sweetExit, relationship, behavior, team, choices, visiOutcome } = summary;
+        const lines = [];
+        const hero = alignment.hero ?? 0;
+        const anti = alignment.antihero ?? 0;
+        if (alignment.heroShare == null) {
+            lines.push('HR could not locate your alignment scores. We are choosing to interpret that as mysterious.');
+        } else if (alignment.heroShare <= 35) {
+            lines.push(`Hero ${hero}, Antihero ${anti}. The PR team has stopped returning your calls and started drafting apologies in advance.`);
+        } else if (alignment.heroShare >= 65) {
+            lines.push(`Hero ${hero}, Antihero ${anti}. You actually read the hero handbook. HR is suspicious, but charmed.`);
+        } else {
+            lines.push(`Hero ${hero}, Antihero ${anti}. You are exactly the kind of “balanced” that makes legal nervous.`);
+        }
+        if (mentor.score != null) {
+            if (mentor.score >= mentor.threshold) {
+                lines.push(`Mentor Score ${mentor.score}. Visi turned out heroic. Great work — now she knows where you live.`);
+            } else {
+                const gap = mentor.threshold - mentor.score;
+                lines.push(`Mentor Score ${mentor.score}: ${gap} point${gap === 1 ? '' : 's'} short of hero-making. HR has enrolled you in a mandatory leadership webinar.`);
+            }
+        }
+        if (relationship === 'Blonde Blazer (Mandy)') {
+            lines.push('Romance route: Mandy. You chose the emotionally stable option. Suspicious.');
+        } else if (relationship === 'Invisigal (Courtney)') {
+            lines.push('Romance route: Courtney. HR has added “workplace proximity” to the risk register.');
+        } else if (relationship === 'Under HR Review') {
+            lines.push('Both romance flags active. HR has opened a folder, a second folder, and a crisis hotline.');
+        } else if (relationship === 'None') {
+            lines.push('No active romance route. You are married to the job. The job did not consent.');
+        }
+        if (visiOutcome && /hero/i.test(visiOutcome)) {
+            lines.push('Visi ended up a hero. Your mentor score is doing a lot of heavy lifting.');
+        }
+        if (team.invisigalGone) lines.push('You cut Invisigal. She took it about as well as a cat takes a bath.');
+        if (team.newHire === 'Waterboy') lines.push('You hired Waterboy. Hydration matters. So does a background check.');
+        if (team.newHire === 'Phenomaman') lines.push('You hired Phenomaman. The ego-to-hero ratio is under audit.');
+        if (team.revealedIdentity) lines.push('You revealed your identity to the whole Z-Team. The mask budget just dropped to zero.');
+        if (team.savedZTeamer === false) lines.push('You let the Z-Teamer go to the authorities. The paperwork was immaculate.');
+        if (behavior.impulse.total && behavior.impulse.done.length >= 4) {
+            lines.push(`${behavior.impulse.done.length}/${behavior.impulse.total} “heat of the moment” calls. Legal has framed the incident reports.`);
+        }
+        if (behavior.trust.total && behavior.trust.ratio >= 0.6) {
+            lines.push(`Team trust ${behavior.trust.done.length}/${behavior.trust.total}. You are officially a “people person,” which is HR-speak for “please stop sharing your feelings.”`);
+        }
+        if (sweetExit.score != null && sweetExit.score >= sweetExit.threshold && relationship !== 'Invisigal (Courtney)') {
+            lines.push(`Sweet Exit ${sweetExit.score}: enough romantic tension for a streaming series, yet here we are.`);
+        }
+        if (choices.narrative > 0) {
+            lines.push(`${choices.narrative} dialogue choices logged. You use that dialogue wheel like it has a punch card.`);
+        }
+        if (!lines.length) lines.push('Insufficient data for a roast. HR will assume the worst.');
+        return lines;
+    }
+
+    function buildDossierText() {
+        if (!lastProfileSummary) return '';
+        const s = lastProfileSummary;
+        return [
+            'SDN RECORDS DEPARTMENT — PERSONNEL FILE',
+            `Alignment: ${s.alignment.label} (Hero ${s.alignment.hero ?? '—'} / Antihero ${s.alignment.antihero ?? '—'})`,
+            `Mentor Score: ${s.mentor.score ?? '—'}/${s.mentor.threshold}`,
+            `Sweet Exit: ${s.sweetExit.score ?? '—'}/${s.sweetExit.threshold}`,
+            `Relationship: ${s.relationship ?? 'Unknown'}`,
+            `Visi outcome: ${s.visiOutcome ?? 'Unknown'}`,
+            `Impulse under pressure: ${s.behavior.impulse.done.length}/${s.behavior.impulse.total} (${s.behavior.impulse.label})`,
+            `Team trust: ${s.behavior.trust.done.length}/${s.behavior.trust.total} (${s.behavior.trust.label})`,
+            `Narrative choices: ${s.choices.narrative} (+${s.choices.technical} QTE)`,
+            `HR verdict: ${currentHrVerdicts[currentVerdictIndex] ?? ''}`,
+        ].join('\n');
+    }
+
     function renderProfileAnalysis(stats, choices) {
         const el = document.getElementById('tab-profile-analysis');
         if (!el) return;
         const summary = buildProfileSummary(stats, choices);
+        lastProfileSummary = summary;
+        currentHrVerdicts = buildHrVerdicts(summary);
+        currentVerdictIndex = 0;
         const { alignment, mentor, sweetExit, relationship, romanceSignals, visiOutcome, behavior, teamLabels, categoryCounts, insights } = summary;
         const heroPct = alignment.heroShare ?? 0;
         const antiPct = alignment.heroShare == null ? 0 : 100 - heroPct;
@@ -720,7 +845,7 @@
             : '<div class="analysis-empty">No romantic milestone flags found in this save.</div>';
 
         el.innerHTML = `<div class="analysis-wrap">
-            <div class="analysis-note">Fan-made readout computed from your save flags${summary.choices.narrative ? ' and narrative dialogue choices' : ''}. It describes this run; it is not an official ending predictor.</div>
+            <div class="analysis-note">Fan-made readout computed from your save flags${summary.choices.narrative ? ' and narrative dialogue choices' : ''}. It describes this run; it is not an official ending predictor. The numbers are real — the attitude is HR’s.</div>
             <div class="analysis-summary-strip">
                 <span class="analysis-summary-pill">${escapeHtml(alignment.label)}</span>
                 <span class="analysis-summary-pill">Mentor ${escapeHtml(String(mentor.score ?? '—'))}/${mentor.threshold}</span>
@@ -757,6 +882,14 @@
                 </article>
                 ${renderBehaviorCard('Impulse under pressure', behavior.impulse, 'hot', 'hot-headed calls')}
                 ${renderBehaviorCard('Team trust', behavior.trust, 'trust', 'positive trust signals')}
+                <article class="analysis-card analysis-card--wide hr-verdict-card">
+                    <div class="analysis-kicker">SDN HR verdict</div>
+                    <blockquote class="hr-verdict-text" id="hrVerdictText">${escapeHtml(currentHrVerdicts[0] ?? '')}</blockquote>
+                    <div class="hr-verdict-actions">
+                        <button type="button" class="btn-mini" id="rerollVerdictBtn">↻ Re-roll HR verdict</button>
+                        <button type="button" class="btn-mini" id="copyDossierBtn">Copy dossier</button>
+                    </div>
+                </article>
                 <article class="analysis-card analysis-card--wide">
                     <div class="analysis-kicker">Profile readout</div>
                     <ul class="analysis-insights">${insights.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
@@ -786,9 +919,15 @@
             if (el) el.innerHTML = '';
         }
         if (choicesList) choicesList.innerHTML = '';
+        if (choiceEpisodeFilters) choiceEpisodeFilters.innerHTML = '';
         if (choicesCount) choicesCount.textContent = '0 choices';
+        closeLightbox();
         allStats = {};
         allChoices = [];
+        selectedChoiceEpisode = 'all';
+        currentHrVerdicts = [];
+        currentVerdictIndex = 0;
+        lastProfileSummary = null;
         savepathHint.classList.remove('d-none');
         history.replaceState(null, '', window.location.pathname);
     }
@@ -911,7 +1050,91 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 0);
+        showToast('Dossier exported. File it in triplicate.');
     }
+
+    function copyText(text) {
+        return navigator.clipboard?.writeText
+            ? navigator.clipboard.writeText(text).then(() => true).catch(() => false)
+            : Promise.resolve(false);
+    }
+
+    function showToast(message) {
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('d-none');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('d-none'), 2800);
+    }
+
+    function openLightbox({ image, title, episode }) {
+        if (!imageLightbox) return;
+        lightboxImage.src = image;
+        lightboxImage.alt = title;
+        lightboxTitle.textContent = title;
+        lightboxEpisode.textContent = episode || 'SDN RECORDS';
+        imageLightbox.classList.remove('d-none');
+        document.body.classList.add('lightbox-open');
+        lightboxClose?.focus();
+    }
+
+    function closeLightbox() {
+        if (!imageLightbox || imageLightbox.classList.contains('d-none')) return;
+        imageLightbox.classList.add('d-none');
+        document.body.classList.remove('lightbox-open');
+        lightboxImage.src = '';
+    }
+
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-close-lightbox]') || e.target.closest('#lightboxClose')) {
+            closeLightbox();
+            return;
+        }
+        const item = e.target.closest('.journey-item--clickable');
+        if (item) {
+            openLightbox({ image: item.dataset.image, title: item.dataset.title, episode: item.dataset.episode });
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && imageLightbox && !imageLightbox.classList.contains('d-none')) {
+            closeLightbox();
+            return;
+        }
+        if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.matches?.('.journey-item--clickable')) {
+            e.preventDefault();
+            const item = document.activeElement;
+            openLightbox({ image: item.dataset.image, title: item.dataset.title, episode: item.dataset.episode });
+        }
+    });
+
+    document.getElementById('tab-profile-analysis')?.addEventListener('click', async (e) => {
+        if (e.target.closest('#rerollVerdictBtn')) {
+            if (currentHrVerdicts.length <= 1) return;
+            currentVerdictIndex = (currentVerdictIndex + 1) % currentHrVerdicts.length;
+            const verdictEl = document.getElementById('hrVerdictText');
+            if (verdictEl) {
+                verdictEl.textContent = currentHrVerdicts[currentVerdictIndex];
+                verdictEl.classList.remove('is-rolling');
+                void verdictEl.offsetWidth;
+                verdictEl.classList.add('is-rolling');
+            }
+            showToast('HR has reconsidered. They stand by their previous mistake.');
+            return;
+        }
+        if (e.target.closest('#copyDossierBtn')) {
+            const ok = await copyText(buildDossierText());
+            showToast(ok ? 'Dossier copied. Handle with the appropriate lack of care.' : 'Clipboard blocked. HR will pretend not to notice.');
+        }
+    });
+
+    copyPermalinkBtn?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const text = permalinkUrl.textContent;
+        if (!text || text === 'Generating...') return;
+        const ok = await copyText(text);
+        showToast(ok ? 'Link copied. Try not to leak your hero ranking.' : 'Copy failed. Copy it manually, like it is 2009.');
+    });
 
     ejectBtn.addEventListener('click', resetToUpload);
 

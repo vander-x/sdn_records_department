@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sdn-records-v5';
+const CACHE_NAME = 'sdn-records-v6';
 const CORE_ASSETS = [
     './',
     './index.html',

@@ -187,6 +187,7 @@
                     <button class="savepath-popup-close" id="permalinkClose">&#x2715;</button>
                     <div class="savepath-popup-label">Permalink</div>
                     <code class="savepath-code" id="permalinkUrl"></code>
+                    <button type="button" class="btn-mini" id="copyPermalinkBtn">Copy link</button>
                 </div>
             </div>
             <button class="btn-eject" id="exportBtn" title="Download stats, choices, and profile analysis as JSON">&#x2913; Export</button>
@@ -277,6 +278,7 @@
                             <label class="choice-toggle"><input type="checkbox" id="showQte"> Show QTE placeholders</label>
                             <span class="choice-count" id="choicesCount">0 choices</span>
                         </div>
+                        <div class="choice-episode-filters" id="choiceEpisodeFilters" role="group" aria-label="Filter choices by episode"></div>
                         <div id="choicesList"></div>
                     </div>
 
@@ -318,6 +320,20 @@
         </svg>
     </a>
 </footer>
+
+<div id="imageLightbox" class="image-lightbox d-none" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="image-lightbox-backdrop" data-close-lightbox></div>
+    <div class="image-lightbox-card" role="document">
+        <button type="button" class="image-lightbox-close" id="lightboxClose" aria-label="Close image preview">&#x2715;</button>
+        <img id="lightboxImage" src="" alt="">
+        <div class="image-lightbox-meta">
+            <span class="image-lightbox-kicker" id="lightboxEpisode"></span>
+            <h2 id="lightboxTitle"></h2>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast d-none" role="status" aria-live="polite"></div>
 
 <noscript><div class="panel" style="margin-top:16px;padding:16px;text-align:center;">This tool requires JavaScript to parse a Dispatch save locally in your browser.</div></noscript>
 

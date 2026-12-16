@@ -26,8 +26,9 @@ python3 -m http.server 8000
 ## Why Use This Dispatch Save Tool?
 
 - **All 8 episodes covered** — career and relationship milestones plus a dedicated **Dialogue Choices** tab with your picked options grouped by episode, including the often-missing **Episode 6**.
-- **Profile Analysis** — a fan-made readout derived from your save: Hero vs Antihero composition bar, Mentor Score and Sweet Exit route gates with exact gaps, resolved Visi outcome, romance route checklist, command/team footprint, **Impulse under pressure** and **Team trust** behavior meters with evidence, written profile insights, and a narrative-choice chart by episode.
-- **Searchable dialogue choices** — filter options by text/episode, optionally reveal QTE placeholder entries, and show a clear fallback for unknown option IDs.
+- **Profile Analysis** — a fan-made readout derived from your save: Hero vs Antihero composition bar, Mentor Score and Sweet Exit route gates with exact gaps, resolved Visi outcome, romance route checklist, command/team footprint, **Impulse under pressure** and **Team trust** behavior meters with evidence, written profile insights, a narrative-choice chart by episode, and a snarky **SDN HR Verdict** you can re-roll or copy as a dossier.
+- **Interactive dossier** — click any milestone screenshot to open a lightbox, filter dialogue choices with episode chips, copy the permalink with one click, export JSON, and enjoy a little Dispatch-style HR humor sprinkled through the interface.
+- **Searchable dialogue choices** — filter options by text or episode chips, optionally reveal QTE placeholder entries, and show a clear fallback for unknown option IDs.
 - **Reads real Dispatch saves** — parses Unreal Engine 4.27 GVAS `.sav` files directly, including `SceneSnapshots` and `GlobalDataSection`.
 - **No upload, no server, no analytics script** — file parsing happens locally in your browser with JavaScript; there are no external font or analytics requests.
 - **No installation** — it is a static front-end; no executable, no DLLs, no Unreal Editor required.
