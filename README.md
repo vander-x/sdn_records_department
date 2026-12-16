@@ -119,7 +119,7 @@ Audits every official Dispatch achievement/trophy against data actually stored i
 - **MD** — download a Markdown dossier summary.
 - **PNG** — export a 1200×630 shareable profile card (ending, core counters, HR verdict, derived-trophy count) drawn locally on canvas; no save file included.
 - **Print** — dedicated print CSS for a clean PDF-friendly view.
-- **Full PT-BR toggle** — header language button switches the whole app to Portuguese: app chrome, dynamic analysis cards, HR verdicts, trophy copy, Player Persona, planner labels, and in-game dialogue choices/contexts translated from Dispatch's official `pt-BR` PO localization files. Toggling back restores the original English DOM without reloading.
+- **Flags language selector (🇧🇷 PT / 🇺🇸 EN)** — a prominent segmented control in the header switches the whole app to Portuguese: app chrome, dynamic analysis cards, HR verdicts, trophy copy, Player Persona, planner labels, ticker/toasts, and in-game dialogue choices/contexts translated from Dispatch's official `pt-BR` PO localization files. It auto-detects `pt-BR` browsers on first visit and remembers the choice; switching back restores the original English DOM without reloading.
 - **PWA / offline** — manifest + service worker with network-first cache fallback.
 
 ## Why Trust It?
@@ -165,7 +165,7 @@ Expected output:
 ok: 426 options, 189 node scenes, 402 global stats, personality + extraction cases passed
 ok: 36 trophies, base 15/9/12 earned/locked/unknown
 ok: player profile cases passed (ESTP / ENFJ / unknown-safe)
-ok: pt-BR passed (500 game lines, 263 UI strings, 122 trophy strings)
+ok: pt-BR passed (500 game lines, 284 UI strings, 122 trophy strings)
 ok: browser smoke passed (persona ESFJ, 4 choices, 450 planner options, PNG ... bytes)
 ```
 
@@ -295,7 +295,7 @@ It targets standard Unreal Engine 4.27 GVAS save files from the PC release of Di
 
 ### Does it have a Portuguese interface or MBTI/personality section?
 
-Yes. The header **PT-BR / EN** button switches the interface, dynamic analysis copy, trophy reasons, Player Persona, planner, and the in-game choices/contexts to Portuguese using the game's official pt-BR localization. Profile Analysis includes a **Player Persona (MBTI-inspired, fan-made)** card with evidence-backed playstyle axes, sample counts, confidence tags, and a plain disclaimer that it is not a clinical assessment.
+Yes. Use the header **🇧🇷 PT / 🇺🇸 EN** flag selector to switch the interface, dynamic analysis copy, trophy reasons, Player Persona, planner, ticker/toasts, and the in-game choices/contexts to Portuguese using the game's official pt-BR localization. `pt-BR` browsers start in Portuguese automatically. Profile Analysis includes a **Player Persona (MBTI-inspired, fan-made)** card with evidence-backed playstyle axes, sample counts, confidence tags, and a plain disclaimer that it is not a clinical assessment.
 
 ### Is it affiliated with AdHoc Studio?
 

@@ -196,8 +196,16 @@ try {
         HTMLAnchorElement.prototype.click = function () { window.__png.clicked = this.download; };
         document.getElementById('exportPngBtn').click();
         await sleep(350);
-        document.getElementById('langToggleBtn').click();
-        await sleep(100);
+        document.querySelector('.lang-option[data-lang="pt-BR"]').click();
+        await sleep(150);
+        const ptSelector = {
+            buttons: [...document.querySelectorAll('.lang-option')].map(btn => ({
+                code: btn.querySelector('.lang-code')?.textContent,
+                active: btn.classList.contains('is-active'),
+                pressed: btn.getAttribute('aria-pressed'),
+                hasFlag: Boolean(btn.querySelector('.lang-flag')),
+            })),
+        };
         return JSON.stringify({
             errorVisible: !document.getElementById('errorDisplay').classList.contains('d-none'),
             persona,
@@ -210,20 +218,35 @@ try {
             ptTab: document.querySelector('.paper-tab[data-tab="trophy-case"]')?.textContent,
             ptChoice: document.querySelector('#choicesList .choice-picked-text')?.textContent?.trim(),
             ptProfileLabel: document.querySelector('#tab-profile-analysis .analysis-kicker')?.textContent,
+            ptSelector,
         });
     })()`));
-    await evalJs(`document.getElementById('langToggleBtn').click(); true`);
+    const backState = JSON.parse(await evalJs(`(async () => {
+        document.querySelector('.lang-option[data-lang="en"]').click();
+        await new Promise(r => setTimeout(r, 150));
+        return JSON.stringify({
+            lang: document.documentElement.lang,
+            tab: document.querySelector('.paper-tab[data-tab="trophy-case"]')?.textContent,
+            profileLabel: document.querySelector('#tab-profile-analysis .analysis-kicker')?.textContent,
+            activeCode: document.querySelector('.lang-option.is-active .lang-code')?.textContent,
+        });
+    })()`));
     if (state.errorVisible) throw new Error('Error panel is visible');
     if (!state.persona || state.persona.includes('?')) throw new Error(`Bad persona code: ${state.persona}`);
     if (state.defaultChoices < 1) throw new Error('No dialogue choices rendered');
     if (state.plannerCards < 400 || state.pickedCards < 1) throw new Error(`Planner incomplete: ${state.plannerCards}/${state.pickedCards}`);
-    if (!state.guardedTitles.every(title => /Episode (1|2)\b/.test(title))) throw new Error(`Spoiler guard leaked: ${state.guardedTitles.join(', ')}`);
+    if (!state.guardedTitles.every(title => /Episódio (1|2)\b/.test(title))) throw new Error(`Spoiler guard leaked: ${state.guardedTitles.join(', ')}`);
     if (state.png.clicked !== 'dispatch-profile-card.png' || state.png.size < 1000) throw new Error(`PNG export failed: ${JSON.stringify(state.png)}`);
     if (state.lang !== 'pt-BR' || state.ptTab !== 'Troféus') throw new Error('PT-BR toggle failed');
+    if (state.ptSelector.buttons.length !== 2 || !state.ptSelector.buttons.every(btn => btn.hasFlag)) throw new Error('Language selector missing flag options');
+    if (!state.ptSelector.buttons.find(btn => btn.code === 'PT')?.active) throw new Error('PT flag selector not active');
     if (state.ptProfileLabel !== 'Final do Robert') throw new Error(`PT-BR dynamic analysis not translated: ${state.ptProfileLabel}`);
-    if (!state.ptChoice || /^[A-Za-z ]+$/.test(state.ptChoice) && state.ptChoice === 'He\'s gone.') throw new Error(`PT-BR game choice not translated: ${state.ptChoice}`);
+    if (!state.ptChoice || state.ptChoice === 'He\'s gone.') throw new Error(`PT-BR game choice not translated: ${state.ptChoice}`);
+    if (backState.lang !== 'en' || backState.tab !== 'Trophy Case' || backState.profileLabel !== 'Robert ending' || backState.activeCode !== 'EN') {
+        throw new Error(`EN restore failed: ${JSON.stringify(backState)}`);
+    }
     if (exceptions.length) throw new Error(`Page exceptions: ${exceptions.join('; ')}`);
-    console.log(`ok: browser smoke passed (persona ${state.persona}, ${state.defaultChoices} choices, ${state.plannerCards} planner options, PNG ${state.png.size} bytes)`);
+    console.log(`ok: browser smoke passed (persona ${state.persona}, ${state.defaultChoices} choices, ${state.plannerCards} planner options, PNG ${state.png.size} bytes, flags selector ok)`);
 } finally {
     try { ws?.close(); } catch {}
     chrome.kill('SIGTERM');

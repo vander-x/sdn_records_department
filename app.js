@@ -63,7 +63,7 @@
     const dispatchBadge  = document.getElementById('dispatchBadge');
     const hrMemoBtn      = document.getElementById('hrMemoBtn');
     const titleCycleBtn  = document.getElementById('titleCycleBtn');
-    const langToggleBtn  = document.getElementById('langToggleBtn');
+    const langSelector   = document.getElementById('langSelector');
     const dispatchTicker = document.getElementById('dispatchTicker');
     const tickerText     = document.getElementById('tickerText');
     const statsFilterRow = document.getElementById('statsFilterRow');
@@ -108,6 +108,20 @@
         'Personnel File: Redacted-ish',
         'Charlie Work With Capes',
     ];
+    const JOB_TITLE_VARIANTS_PT = [
+        'Analisador de Save',
+        'A Planilha Menos Favorita do RH',
+        'Definitivamente Não É Chantagem',
+        'Ficha de Pessoal: Meio Redigida',
+        'Trabalho de Charlie com Capas',
+    ];
+    const STAMPS_PT = {
+        'Confidential': 'Confidencial',
+        'Do Not Duplicate': 'Não Duplicar',
+        'HR Review': 'Revisão do RH',
+        'Subpoena Ready': 'Pronto para Intimação',
+        'Redacted-ish': 'Meio Redigido',
+    };
     let titleVariantIndex = 0;
 
     const BASE_TICKER_LINES = [
@@ -118,6 +132,15 @@
         'SDN WIRE: The Z-Team would like to remind everyone that they were not consulted.',
         'SDN WIRE: Reminder — the “open door policy” does not apply to the broom closet.',
         'SDN WIRE: Local dispatcher claims “it’s not a hero complex if it’s accurate.”',
+    ];
+    const BASE_TICKER_LINES_PT = [
+        'SDN WIRE: Café em 3%; os heróis continuam sendo despachados mesmo assim.',
+        'SDN WIRE: RH lembra que “só estava seguindo ordens” não é defesa jurídica.',
+        'SDN WIRE: A capa da Blonde Blazer tem seguro próprio. A Mandy não.',
+        'SDN WIRE: Invisigal foi vista perto da máquina de lanches. Nada foi roubado. Ainda.',
+        'SDN WIRE: O Z-Team gostaria de lembrar que não foi consultado.',
+        'SDN WIRE: Lembrete — a “política de porta aberta” não vale para o armário de vassouras.',
+        'SDN WIRE: Despachante local afirma que “não é complexo de herói se for verdade”',
     ];
     let tickerLines = [...BASE_TICKER_LINES];
     let tickerIndex = 0;
@@ -383,6 +406,7 @@
     }
 
     function renderProfileOverview(stats) {
+        const pt = uiLanguage === 'pt-BR';
         const setText = (id, text) => {
             const el = document.getElementById(id);
             if (el) el.textContent = text;
@@ -405,15 +429,22 @@
         setText('pfDossierNo', profileDossierNumber(stats));
 
         const stampBtn = document.getElementById('paperStampBtn');
-        if (stampBtn) stampBtn.textContent = PROFILE_STAMPS[profileStampIndex % PROFILE_STAMPS.length];
+        if (stampBtn) {
+            const stamp = PROFILE_STAMPS[profileStampIndex % PROFILE_STAMPS.length];
+            stampBtn.textContent = pt ? (STAMPS_PT[stamp] || stamp) : stamp;
+        }
 
         const flags = [];
-        if (relationship === 'Under HR Review') flags.push('OPEN HR REVIEW');
-        if (stats["BV_She's gone"] === 1) flags.push('INVISIGAL TERMINATED');
-        if (stats['BV_Robert Killed Shroud'] === 1) flags.push('USE OF FORCE');
-        if (stats['BV_Told Team Robert'] === 0) flags.push('IDENTITY REVEALED');
-        if (compareSave) flags.push('COMPARE LOADED');
-        setText('pfCaseFlags', Object.keys(stats).length ? (flags.length ? `${flags.length} OPEN · REVIEW PENDING` : 'NONE OPEN · REVIEW PENDING') : '—');
+        if (relationship === 'Under HR Review') flags.push(pt ? 'REVISÃO DO RH ABERTA' : 'OPEN HR REVIEW');
+        if (stats["BV_She's gone"] === 1) flags.push(pt ? 'INVISIGAL DESLIGADA' : 'INVISIGAL TERMINATED');
+        if (stats['BV_Robert Killed Shroud'] === 1) flags.push(pt ? 'USO DE FORÇA' : 'USE OF FORCE');
+        if (stats['BV_Told Team Robert'] === 0) flags.push(pt ? 'IDENTIDADE REVELADA' : 'IDENTITY REVEALED');
+        if (compareSave) flags.push(pt ? 'COMPARAÇÃO CARREGADA' : 'COMPARE LOADED');
+        setText('pfCaseFlags', Object.keys(stats).length
+            ? (flags.length
+                ? (pt ? `${flags.length} ABERTOS · REVISÃO PENDENTE` : `${flags.length} OPEN · REVIEW PENDING`)
+                : (pt ? 'NENHUM ABERTO · REVISÃO PENDENTE' : 'NONE OPEN · REVIEW PENDING'))
+            : '—');
 
         const chipsEl = document.getElementById('profileQuickChips');
         if (chipsEl) {
@@ -422,12 +453,13 @@
             } else {
                 const chips = [];
                 if (visiGood != null) {
-                    chips.push({ tab: 'profile-analysis', label: `Visi: ${visiGood ? 'Hero path' : 'Villain path'}` });
+                    chips.push({ tab: 'profile-analysis', label: pt ? `Visi: ${visiGood ? 'Caminho de herói' : 'Caminho de vilã'}` : `Visi: ${visiGood ? 'Hero path' : 'Villain path'}` });
                 }
                 if (rarest) {
-                    chips.push({ tab: 'dialogue-choices', sort: 'rarest', label: `☠ Rarest: ${truncateText(rarest.text)} (${rarest.globalStats.percent}%)` });
+                    const rarestText = pt ? (pt_game_texts[cleanChoiceText(rarest.text)] || rarest.text) : rarest.text;
+                    chips.push({ tab: 'dialogue-choices', sort: 'rarest', label: `${pt ? '☠ Mais rara' : '☠ Rarest'}: ${truncateText(rarestText)} (${rarest.globalStats.percent}%)` });
                 }
-                chips.push({ tab: 'dialogue-choices', label: `💬 ${narrativeChoices.length} choices` });
+                chips.push({ tab: 'dialogue-choices', label: pt ? `💬 ${narrativeChoices.length} escolhas` : `💬 ${narrativeChoices.length} choices` });
                 chipsEl.innerHTML = chips.map(chip =>
                     `<button type="button" class="profile-chip" data-jump-tab="${chip.tab}"${chip.sort ? ` data-jump-sort="${chip.sort}"` : ''}${chip.title ? ` title="${escapeHtml(chip.title)}"` : ''}>${escapeHtml(chip.label)}</button>`
                 ).join('');
@@ -438,28 +470,36 @@
         if (mentor != null) {
             setWidth('pfMentorBar', (mentor / 60) * 100);
             const gap = MENTOR_HERO_THRESHOLD - mentor;
-            setText('pf-mentor-note', gap <= 0 ? `Threshold ${MENTOR_HERO_THRESHOLD} · met${gap < 0 ? ` (+${Math.abs(gap)})` : ''}` : `Threshold ${MENTOR_HERO_THRESHOLD} · ${gap} short`);
+            setText('pf-mentor-note', pt
+                ? (gap <= 0 ? `Meta ${MENTOR_HERO_THRESHOLD} · atingida${gap < 0 ? ` (+${Math.abs(gap)})` : ''}` : `Meta ${MENTOR_HERO_THRESHOLD} · ${gap} a menos`)
+                : (gap <= 0 ? `Threshold ${MENTOR_HERO_THRESHOLD} · met${gap < 0 ? ` (+${Math.abs(gap)})` : ''}` : `Threshold ${MENTOR_HERO_THRESHOLD} · ${gap} short`));
         } else {
             setWidth('pfMentorBar', 0);
-            setText('pf-mentor-note', 'Threshold: 40');
+            setText('pf-mentor-note', pt ? 'Meta: 40' : 'Threshold: 40');
         }
         if (sweet != null) {
             setWidth('pfSweetBar', (sweet / 15) * 100);
-            setText('pf-sweet-note', sweet >= SWEET_EXIT_THRESHOLD ? `Threshold ${SWEET_EXIT_THRESHOLD} · met` : `Threshold ${SWEET_EXIT_THRESHOLD} · ${SWEET_EXIT_THRESHOLD - sweet} short`);
+            setText('pf-sweet-note', pt
+                ? (sweet >= SWEET_EXIT_THRESHOLD ? `Meta ${SWEET_EXIT_THRESHOLD} · atingida` : `Meta ${SWEET_EXIT_THRESHOLD} · ${SWEET_EXIT_THRESHOLD - sweet} a menos`)
+                : (sweet >= SWEET_EXIT_THRESHOLD ? `Threshold ${SWEET_EXIT_THRESHOLD} · met` : `Threshold ${SWEET_EXIT_THRESHOLD} · ${SWEET_EXIT_THRESHOLD - sweet} short`));
         } else {
             setWidth('pfSweetBar', 0);
-            setText('pf-sweet-note', 'Threshold: 5');
+            setText('pf-sweet-note', pt ? 'Meta: 5' : 'Threshold: 5');
         }
         const heroAntiEl = document.getElementById('pf-hero-antihero');
         if (heroAntiEl) {
-            heroAntiEl.title = `Ending gates: Hero >= ${HERO_ENDING_THRESHOLD}, Antihero >= ${ANTIHERO_ENDING_THRESHOLD}`;
+            heroAntiEl.title = pt
+                ? `Metas de final: Herói >= ${HERO_ENDING_THRESHOLD}, Anti-herói >= ${ANTIHERO_ENDING_THRESHOLD}`
+                : `Ending gates: Hero >= ${HERO_ENDING_THRESHOLD}, Antihero >= ${ANTIHERO_ENDING_THRESHOLD}`;
         }
         if (heroShare != null) {
             setWidth('pfHeroBar', heroShare);
             setWidth('pfAntiBar', 100 - heroShare);
-            const heroText = hero == null ? '—' : `${hero}/${HERO_ENDING_THRESHOLD} ${personality.heroMet ? 'met' : 'short'}`;
-            const antiText = anti == null ? '—' : `${anti}/${ANTIHERO_ENDING_THRESHOLD} ${personality.antiheroMet ? 'met' : 'short'}`;
-            setText('pf-alignment-note', `Hero ${heroText} · Antihero ${antiText} · ${heroShare}% Hero share`);
+            const heroText = hero == null ? '—' : `${hero}/${HERO_ENDING_THRESHOLD} ${pt ? (personality.heroMet ? 'atingido' : 'a menos') : (personality.heroMet ? 'met' : 'short')}`;
+            const antiText = anti == null ? '—' : `${anti}/${ANTIHERO_ENDING_THRESHOLD} ${pt ? (personality.antiheroMet ? 'atingido' : 'a menos') : (personality.antiheroMet ? 'met' : 'short')}`;
+            setText('pf-alignment-note', pt
+                ? `Herói ${heroText} · Anti-herói ${antiText} · ${heroShare}% de Herói`
+                : `Hero ${heroText} · Antihero ${antiText} · ${heroShare}% Hero share`);
         } else {
             setWidth('pfHeroBar', 0);
             setWidth('pfAntiBar', 0);
@@ -470,24 +510,42 @@
         const invisigalGone = stats["BV_She's gone"] === 1;
         setText('pf-termination-note', cutSonar == null && stats["BV_She's gone"] == null
             ? '—'
-            : `Staffing update filed${invisigalGone ? ' · Invisigal included' : ''}. The org chart has been notified.`);
+            : (pt
+                ? `Atualização de equipe registrada${invisigalGone ? ' · Invisigal incluída' : ''}. O organograma foi notificado.`
+                : `Staffing update filed${invisigalGone ? ' · Invisigal included' : ''}. The org chart has been notified.`));
         const waterboy = numberOrNull(stats['BV_Chose Waterboy']);
         setText('pf-hire-note', waterboy == null
             ? '—'
-            : (waterboy ? 'Waterboy hired. The water cooler finally has a mascot.' : 'Phenomaman hired. The ego-to-hero ratio is under audit.'));
+            : (pt
+                ? (waterboy ? 'Waterboy contratado. O bebedouro finalmente tem mascote.' : 'Phenomaman contratado. A proporção ego-herói está em auditoria.')
+                : (waterboy ? 'Waterboy hired. The water cooler finally has a mascot.' : 'Phenomaman hired. The ego-to-hero ratio is under audit.')));
 
         const choseInvisigal = numberOrNull(stats['BV_Chose Invisigal']);
         const kissedBlazer = numberOrNull(stats['BV_104 Kissed Blazer']) === 1;
         const backedOutBlazer = numberOrNull(stats['BV_BackedOutBlazer']) === 1;
-        let mandyNote = 'You picked Mandy — HR calls it “networking”; the cape calls it “a plus-one.”';
+        let mandyNote = pt
+            ? 'Você escolheu a Mandy — o RH chama de “networking”; a capa chama de “acompanhante.”'
+            : 'You picked Mandy — HR calls it “networking”; the cape calls it “a plus-one.”';
         if (choseInvisigal === 0 && kissedBlazer && !backedOutBlazer) {
-            mandyNote = 'You chose Mandy over Visi and kissed her — HR calls it “networking”; your review calls it “a pattern.”';
+            mandyNote = pt
+                ? 'Você escolheu a Mandy em vez da Visi e beijou ela — o RH chama de “networking”; sua avaliação chama de “padrão”.'
+                : 'You chose Mandy over Visi and kissed her — HR calls it “networking”; your review calls it “a pattern.”';
         } else if (choseInvisigal === 0 && !backedOutBlazer) {
-            mandyNote = 'You chose Mandy over Visi and didn’t back out — HR calls it “networking”; Mandy calls it “finally.”';
+            mandyNote = pt
+                ? 'Você escolheu a Mandy em vez da Visi e não recuou — o RH chama de “networking”; a Mandy chama de “finalmente.”'
+                : 'You chose Mandy over Visi and didn’t back out — HR calls it “networking”; Mandy calls it “finally.”';
         } else if (kissedBlazer && backedOutBlazer) {
-            mandyNote = 'You kissed Mandy, then pumped the brakes — HR calls that “mixed signals with excellent documentation.”';
+            mandyNote = pt
+                ? 'Você beijou a Mandy e pisou no freio — o RH chama isso de “sinais misturados com documentação excelente.”'
+                : 'You kissed Mandy, then pumped the brakes — HR calls that “mixed signals with excellent documentation.”';
         }
-        const relNotes = {
+        const relNotes = pt ? {
+            'Blonde Blazer (Mandy)': mandyNote,
+            'Invisigal (Courtney)': 'Rota Invisigal: olhares roubados, planos arriscados e uma quantidade alarmante de trabalho em equipe.',
+            'Under HR Review': 'Mandy + Invisigal: dois corações, duas fichas, zero limites aprovados.',
+            'None': 'Nenhuma rota ativa. O trabalho continua sendo o único vínculo aprovado.',
+            'Unknown': 'Sem dados de relacionamento.',
+        } : {
             'Blonde Blazer (Mandy)': mandyNote,
             'Invisigal (Courtney)': 'Invisigal route: stolen glances, risky plans, and an alarming amount of teamwork.',
             'Under HR Review': 'Mandy + Invisigal: two hearts, two case files, zero approved boundaries.',
@@ -498,8 +556,10 @@
 
         const idAlias = document.getElementById('pfIdAlias');
         if (idAlias) idAlias.textContent = 'Mecha Man (Robert)';
-        setText('pfIdClearance', `Clearance: ${personality.key === 'true-hero' ? 'Hero-adjacent' : personality.key === 'antihero' ? 'Supervised' : personality.key === 'everyman' ? 'Probationary' : 'Pending'}`);
-        setText('pfIdAlignment', `Ending: ${alignmentLabel}`);
+        const clearance = personality.key === 'true-hero' ? (pt ? 'Quase-herói' : 'Hero-adjacent') : personality.key === 'antihero' ? (pt ? 'Sob supervisão' : 'Supervised') : personality.key === 'everyman' ? (pt ? 'Em experiência' : 'Probationary') : 'Pending';
+        setText('pfIdClearance', pt ? `Liberação: ${clearance}` : `Clearance: ${clearance}`);
+        const endingPt = { 'True Hero': 'Herói de verdade', Antihero: 'Anti-herói', Everyman: 'Homem comum' }[alignmentLabel] || alignmentLabel;
+        setText('pfIdAlignment', pt ? `Final: ${endingPt}` : `Ending: ${alignmentLabel}`);
         const idCard = document.getElementById('profileIdCard');
         if (idCard) {
             idCard.classList.remove('is-flipped');
@@ -511,10 +571,16 @@
         profileStampIndex = (profileStampIndex + 1) % PROFILE_STAMPS.length;
         const stampBtn = document.getElementById('paperStampBtn');
         if (stampBtn) {
-            stampBtn.textContent = PROFILE_STAMPS[profileStampIndex];
+            const stamp = PROFILE_STAMPS[profileStampIndex];
+            const localized = uiLanguage === 'pt-BR' ? (STAMPS_PT[stamp] || stamp) : stamp;
+            stampBtn.textContent = localized;
             stampBtn.classList.remove('is-stamped');
             void stampBtn.offsetWidth;
             stampBtn.classList.add('is-stamped');
+            if (uiLanguage === 'pt-BR') {
+                showToast(`Arquivo carimbado: ${localized}. Juridicamente vinculante, mais ou menos.`, 1800);
+                return;
+            }
         }
         showToast(`File stamped: ${PROFILE_STAMPS[profileStampIndex]}. Legally binding-ish.`, 1800);
     }
@@ -2413,22 +2479,34 @@
     }
 
     function refreshTickerLines() {
-        const lines = [...BASE_TICKER_LINES];
+        const pt = uiLanguage === 'pt-BR';
+        const lines = [...(pt ? BASE_TICKER_LINES_PT : BASE_TICKER_LINES)];
         const summary = lastProfileSummary;
         if (summary) {
             const { alignment, mentor, relationship, team, choices } = summary;
             if (alignment.heroShare != null) {
-                lines.push(`Hero ${alignment.hero ?? 0} / Antihero ${alignment.antihero ?? 0}. PR calls the margin “branding.”`);
+                lines.push(pt
+                    ? `Herói ${alignment.hero ?? 0} / Anti-herói ${alignment.antihero ?? 0}. O RH chama a diferença de “branding”.`
+                    : `Hero ${alignment.hero ?? 0} / Antihero ${alignment.antihero ?? 0}. PR calls the margin “branding.”`);
             }
             if (mentor.score != null) {
-                lines.push(mentor.meetsThreshold
-                    ? `Mentor Score ${mentor.score}/${mentor.threshold}. Visi is heroic now; please stop taking credit.`
-                    : `Mentor Score ${mentor.score}/${mentor.threshold}. HR recommends reading a leadership book, or at least holding one.`);
+                lines.push(pt
+                    ? (mentor.meetsThreshold
+                        ? `Nota de Mentor ${mentor.score}/${mentor.threshold}. A Visi está heroína agora; pare de levar o crédito.`
+                        : `Nota de Mentor ${mentor.score}/${mentor.threshold}. O RH recomenda ler um livro de liderança, ou pelo menos segurar um.`)
+                    : (mentor.meetsThreshold
+                        ? `Mentor Score ${mentor.score}/${mentor.threshold}. Visi is heroic now; please stop taking credit.`
+                        : `Mentor Score ${mentor.score}/${mentor.threshold}. HR recommends reading a leadership book, or at least holding one.`));
             }
-            if (relationship) lines.push(`Romance desk: ${relationship}. Please update your emergency contact and your therapist.`);
-            if (team.newHire === 'Waterboy') lines.push('Waterboy hired. Hydration up 400%; water cooler profits soar.');
-            if (team.invisigalGone) lines.push('Invisigal cut from Z-Team. The break room has never been quieter.');
-            if (choices.narrative > 0) lines.push(`${choices.narrative} dialogue choices logged. Witnesses describe the conversation as “a lot.”`);
+            if (relationship) {
+                const relPt = { 'Blonde Blazer (Mandy)': 'ensolarado com a Mandy', 'Invisigal (Courtney)': 'nublado com a Courtney', 'Under HR Review': 'em revisão do RH', 'None': 'sem rota ativa' }[relationship] || 'indefinido';
+                lines.push(pt
+                    ? `Plantão de relacionamentos: ${relPt}. Atualize seu contato de emergência e seu terapeuta.`
+                    : `Romance desk: ${relationship}. Please update your emergency contact and your therapist.`);
+            }
+            if (team.newHire === 'Waterboy') lines.push(pt ? 'Waterboy contratado. Hidratação +400%; lucro do bebedouro dispara.' : 'Waterboy hired. Hydration up 400%; water cooler profits soar.');
+            if (team.invisigalGone) lines.push(pt ? 'Invisigal cortada do Z-Team. A copa nunca ficou tão silenciosa.' : 'Invisigal cut from Z-Team. The break room has never been quieter.');
+            if (choices.narrative > 0) lines.push(pt ? `${choices.narrative} escolhas de diálogo registradas. Testemunhas descrevem a conversa como “muita coisa”.` : `${choices.narrative} dialogue choices logged. Witnesses describe the conversation as “a lot.”`);
         }
         tickerLines = lines;
         if (tickerIndex >= tickerLines.length) tickerIndex = 0;
@@ -2447,18 +2525,26 @@
     }
 
     function cycleJobTitle() {
-        titleVariantIndex = (titleVariantIndex + 1) % JOB_TITLE_VARIANTS.length;
+        const titles = uiLanguage === 'pt-BR' ? JOB_TITLE_VARIANTS_PT : JOB_TITLE_VARIANTS;
+        titleVariantIndex = (titleVariantIndex + 1) % titles.length;
         if (dispatchSubtitle) {
-            dispatchSubtitle.textContent = JOB_TITLE_VARIANTS[titleVariantIndex];
+            dispatchSubtitle.textContent = titles[titleVariantIndex];
             dispatchSubtitle.classList.remove('is-changing');
             void dispatchSubtitle.offsetWidth;
             dispatchSubtitle.classList.add('is-changing');
         }
-        showToast('Job title updated. Pay grade unchanged.', 2200);
+        showToast(uiLanguage === 'pt-BR' ? 'Cargo atualizado. Salário continua o mesmo.' : 'Job title updated. Pay grade unchanged.', 2200);
     }
 
     function showRandomHrMemo() {
-        const pool = [
+        const pt = uiLanguage === 'pt-BR';
+        const pool = pt ? [
+            'MEMORANDO RH: Sua ficha foi revisada. Legalmente não vimos nada. Espiritualmente vimos tudo.',
+            'MEMORANDO RH: “O save me obrigou” não é defesa em nenhuma jurisdição.',
+            'MEMORANDO RH: A máquina de café é um recurso compartilhado. Sua dignidade também.',
+            'MEMORANDO RH: Pare de responder para todos na thread do Z-Team. Sabemos que foi você.',
+            'MEMORANDO RH: Sua avaliação de desempenho está marcada. Traga provas, ou pelo menos uma história plausível.',
+        ] : [
             'HR MEMO: Your file has been reviewed. Legally we saw nothing. Spiritually we saw everything.',
             'HR MEMO: “The save file made me do it” is not a defense in any jurisdiction.',
             'HR MEMO: The coffee machine is a shared resource. So is your dignity.',
@@ -2468,10 +2554,16 @@
         const summary = lastProfileSummary;
         if (summary) {
             const verdicts = buildHrVerdicts(summary);
-            if (verdicts.length) pool.push(`HR MEMO: ${verdicts[Math.floor(Math.random() * verdicts.length)]}`);
-            if (summary.relationship) pool.push(`HR MEMO: Relationship status: ${summary.relationship}. Please stop making it the building’s problem.`);
-            if (summary.team.newHire) pool.push(`HR MEMO: ${summary.team.newHire} was a hiring decision. HR is using that word loosely.`);
-            if (summary.mentor.score != null) pool.push(`HR MEMO: Mentor Score ${summary.mentor.score}. We’ve seen worse. Not often, but we’ve seen it.`);
+            if (verdicts.length) pool.push(`${pt ? 'MEMORANDO RH' : 'HR MEMO'}: ${verdicts[Math.floor(Math.random() * verdicts.length)]}`);
+            if (summary.relationship) pool.push(pt
+                ? `MEMORANDO RH: Status do relacionamento: ${summary.relationship}. Pare de transformar isso em problema do prédio.`
+                : `HR MEMO: Relationship status: ${summary.relationship}. Please stop making it the building’s problem.`);
+            if (summary.team.newHire) pool.push(pt
+                ? `MEMORANDO RH: ${summary.team.newHire} foi uma decisão de contratação. O RH está usando essa palavra com generosidade.`
+                : `HR MEMO: ${summary.team.newHire} was a hiring decision. HR is using that word loosely.`);
+            if (summary.mentor.score != null) pool.push(pt
+                ? `MEMORANDO RH: Nota de Mentor ${summary.mentor.score}. Já vimos piores. Não com frequência, mas já vimos.`
+                : `HR MEMO: Mentor Score ${summary.mentor.score}. We’ve seen worse. Not often, but we’ve seen it.`);
         }
         let idx = Math.floor(Math.random() * pool.length);
         if (pool.length > 1 && idx === lastMemoIndex) idx = (idx + 1) % pool.length;
@@ -2680,7 +2772,11 @@
         setText('.dispatch-tagline', strings.tagline);
         setHtml('#hrMemoBtn', strings.hrMemo);
         setHtml('#titleCycleBtn', strings.titleCycle);
-        setText('#langToggleBtn', strings.langButton);
+        langSelector?.querySelectorAll('.lang-option').forEach(btn => {
+            const active = btn.dataset.lang === uiLanguage;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-pressed', String(active));
+        });
         setHtml('.ticker-next', strings.next);
         setText('#savepathHint', strings.saveHint);
         setText('#savepathPopup .savepath-popup-label', strings.saveLocation);
@@ -2735,6 +2831,7 @@
         if (sortValueBtn) sortValueBtn.innerHTML = `${escapeHtml(strings.sortStatValue)} <span id="sortValueIcon"></span>`;
         setText('.stats-footnote', strings.statsFoot);
         setText('.page-footer > span', strings.footer);
+        refreshTickerLines();
         if (uiLanguage === 'pt-BR') {
             if (Object.keys(allStats).length) {
                 renderProfile(allStats);
@@ -2795,6 +2892,7 @@
 
     function showToast(message, duration = 2800) {
         if (!toast) return;
+        if (uiLanguage === 'pt-BR') message = translateCoreText(message);
         toast.textContent = message;
         toast.classList.remove('d-none');
         clearTimeout(toastTimer);
@@ -3025,18 +3123,32 @@
         renderTrophyCase();
     });
 
-    langToggleBtn?.addEventListener('click', () => {
-        uiLanguage = uiLanguage === 'en' ? 'pt-BR' : 'en';
-        try { localStorage.setItem('sdn-lang', uiLanguage); } catch {}
+    function setLanguage(lang) {
+        const next = lang === 'pt-BR' ? 'pt-BR' : 'en';
+        if (next === uiLanguage) return;
+        uiLanguage = next;
+        try { localStorage.setItem('sdn-lang-v2', uiLanguage); } catch {}
         applyLanguage();
         showToast(uiLanguage === 'pt-BR' ? 'Interface em português. Diálogos oficiais do jogo traduzidos pela localização pt-BR.' : 'Interface back to English.');
+    }
+    langSelector?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-lang]');
+        if (btn) setLanguage(btn.dataset.lang);
     });
     try {
-        if (localStorage.getItem('sdn-lang') === 'pt-BR') {
+        const saved = localStorage.getItem('sdn-lang-v2');
+        if (saved === 'pt-BR' || saved === 'en') {
+            uiLanguage = saved;
+        } else if ((navigator.language || '').toLowerCase().startsWith('pt')) {
+            uiLanguage = 'pt-BR';
+        }
+        if (uiLanguage !== 'en') applyLanguage();
+    } catch {
+        if ((navigator.language || '').toLowerCase().startsWith('pt')) {
             uiLanguage = 'pt-BR';
             applyLanguage();
         }
-    } catch {}
+    }
 
     initHeaderInteractions();
 
