@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dispatch Save File Viewer &amp; Choices Tracker — SDN Records Department</title>
-    <meta name="description" content="Free browser-based Dispatch save file viewer, stats analyzer, 36-trophy audit, profile analysis, and choice planner. Read SaveSlot.sav locally, see career and relationship milestones, Mentor Score, Hero/Antihero totals, player persona, and dialogue choices for all 8 episodes including Episode 6. No upload.">
-    <meta name="keywords" content="Dispatch save file viewer, Dispatch choices tracker, Dispatch save analyzer, Dispatch SaveSlot0.sav, Dispatch Episode 6 choices, Dispatch stats tracker, Dispatch relationship choices, Dispatch achievements audit, Dispatch choice planner, SDN Records Department">
-    <meta name="robots" content="index,follow">
+    <title>Dispatch Save Viewer, Choices Tracker &amp; Trophies — SDN Records</title>
+    <meta name="description" content="Free Dispatch save viewer: check choices, relationships, endings, all 36 trophies and your profile locally in your browser. Episodes 1–8, PT-BR, no upload.">
+    <meta name="keywords" content="Dispatch save viewer, Dispatch save file viewer, Dispatch choices tracker, Dispatch save analyzer, Dispatch SaveSlot0.sav, Dispatch Episode 6 choices, Dispatch achievements audit, Dispatch trophies, Dispatch choice planner, Dispatch profile analysis, Dispatch PT-BR, SDN Records Department">
+    <meta name="robots" content="index,follow,max-image-preview:large">
+    <meta name="author" content="vander-x">
     <link rel="canonical" href="https://vander-x.github.io/sdn_records_department/">
     <link rel="manifest" href="./manifest.webmanifest">
     <meta name="theme-color" content="#102529">
@@ -14,15 +15,19 @@
 
     <!-- OpenGraph -->
     <meta property="og:type"        content="website">
+    <meta property="og:site_name"   content="SDN Records Department">
+    <meta property="og:locale"      content="en_US">
+    <meta property="og:locale:alternate" content="pt_BR">
     <meta property="og:url"         content="https://vander-x.github.io/sdn_records_department/">
-    <meta property="og:title"       content="Dispatch Save File Viewer &amp; Choices Tracker — SDN Records Department">
-    <meta property="og:description" content="Drop your Dispatch SaveSlot.sav in your browser to inspect career milestones, relationships, verified ending gates, a 36-trophy audit, profile analysis, and all dialogue choices across Episodes 1–8.">
+    <meta property="og:title"       content="Dispatch Save Viewer, Choices Tracker &amp; Trophies — SDN Records">
+    <meta property="og:description" content="Drop your Dispatch SaveSlot0.sav in your browser: choices, relationships, endings, 36-trophy audit, profile analysis, choice planner and PT-BR. Local-only, free, no upload.">
     <meta property="og:image"       content="https://vander-x.github.io/sdn_records_department/assets/img/rob.webp">
+    <meta property="og:image:alt"   content="SDN Records Department — Dispatch save file analyzer">
 
     <!-- Twitter / X -->
     <meta name="twitter:card"        content="summary_large_image">
-    <meta name="twitter:title"       content="Dispatch Save File Viewer &amp; Choices Tracker — SDN Records Department">
-    <meta name="twitter:description" content="Free local-only Dispatch save analyzer, trophy audit, player profile, and choice planner. See your milestones, stats, relationships, and choices across Episodes 1–8.">
+    <meta name="twitter:title"       content="Dispatch Save Viewer, Choices Tracker &amp; Trophies — SDN Records">
+    <meta name="twitter:description" content="Free local-only Dispatch save viewer: dialogue choices, profile analysis, 36-trophy audit, choice planner, spoiler guard and PT-BR. No upload, no install.">
     <meta name="twitter:image"       content="https://vander-x.github.io/sdn_records_department/assets/img/rob.webp">
 
     <script type="application/ld+json">
@@ -30,13 +35,27 @@
       "@context": "https://schema.org",
       "@type": "WebApplication",
       "name": "SDN Records Department",
-      "alternateName": "Dispatch Save File Viewer & Choices Tracker",
-      "description": "Free browser-based Dispatch save file viewer, stats analyzer, 36-trophy audit, profile analysis, and choice planner for all 8 episodes including Episode 6. Parses SaveSlot.sav locally without uploading it.",
+      "alternateName": "Dispatch Save Viewer, Choices Tracker & Trophy Audit",
+      "description": "Free browser-based Dispatch save viewer, choices tracker, 36-trophy audit, profile analysis, Player Persona and choice planner for Episodes 1–8 including Episode 6. Parses SaveSlot.sav locally without uploading it.",
       "applicationCategory": "GameApplication",
-      "operatingSystem": "Windows, Linux, Steam Deck (browser)",
-      "browserRequirements": "Requires JavaScript",
+      "operatingSystem": "Windows, Linux, Steam Deck, Android, iOS (browser)",
+      "browserRequirements": "Requires JavaScript. Modern Chromium, Firefox or Safari recommended.",
+      "inLanguage": ["en", "pt-BR"],
+      "featureList": [
+        "Dispatch save file viewer for SaveSlot0.sav–SaveSlot3.sav",
+        "Dialogue choices tracker with speaker, context and scene stills for Episodes 1–8",
+        "Verified ending gates and profile analysis",
+        "36-trophy/achievement audit from save data",
+        "Choice planner with spoiler guard",
+        "MBTI-inspired fan-made Player Persona",
+        "PNG dossier card, JSON and Markdown exports, save comparison",
+        "Official pt-BR localization with flag language selector",
+        "Local-only parsing with no upload, no backend and no analytics"
+      ],
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "url": "https://vander-x.github.io/sdn_records_department/",
+      "sameAs": "https://github.com/vander-x/sdn_records_department",
+      "license": "https://github.com/vander-x/sdn_records_department/blob/main/LICENSE",
       "isAccessibleForFree": true
     }
     </script>
@@ -58,12 +77,32 @@
         {
           "@type": "Question",
           "name": "Where is the Dispatch save file?",
-          "acceptedAnswer": { "@type": "Answer", "text": "On Windows: %LOCALAPPDATA%\Dispatch\Saved\SaveGames\SaveSlot0.sav. On Steam Linux/Proton: <SteamLibrary>/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames/SaveSlot0.sav." }
+          "acceptedAnswer": { "@type": "Answer", "text": "On Windows: %LOCALAPPDATA%/Dispatch/Saved/SaveGames/SaveSlot0.sav. On Steam Linux/Proton: <SteamLibrary>/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames/SaveSlot0.sav." }
         },
         {
           "@type": "Question",
           "name": "Does the tool upload my save file?",
           "acceptedAnswer": { "@type": "Answer", "text": "No. Parsing happens locally in the browser and there is no backend or analytics script on the page. Your save file never leaves your device." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it audit Dispatch achievements or trophies?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The Trophy Case audits all 36 official Dispatch trophies against save fields and labels them Earned, Locked or Not in save with evidence. It is a local save audit, not a Steam or PSN sync." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it have a choice planner and spoiler guard?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Choice Planner lists every catalog option with PICKED or UNTESTED badges for the current save, and Spoiler Guard hides choices and context after a chosen episode." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it work in Portuguese?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Use the PT/EN flag selector in the header. PT-BR mode translates the interface, analysis copy, trophies, ticker, toasts and in-game choice/context dialogue using Dispatch's official pt-BR localization." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I compare two Dispatch saves?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The Compare button loads a second local SaveSlot file and shows changed stats plus choices unique to each run. Nothing is uploaded." }
         }
       ]
     }
