@@ -64,7 +64,7 @@ Dispatch has four save slots: `SaveSlot0.sav` through `SaveSlot3.sav`. Files end
 - **Interoffice Relationships** card with dynamic hearts and route-aware HR commentary
 - Interactive **SDN header**: rotating **SDN Wire** headlines (click for next), click-to-cycle job title, and an **HR memo** hotline with save-aware jokes
 
-### Profile Analysis — 9 Cards
+### Profile Analysis — 10 Cards
 
 1. **Robert Ending** — uses the game's verified 20-point gates: Hero ≥ 20 = True Hero, Antihero ≥ 20 = Antihero, both below 20 = Everyman. Clearly shows exact gaps and Hero share, plus edited/ambiguous save handling.
 2. **Route Gates** — Mentor Score vs the verified **40** threshold, Sweet Exit vs the verified **5** threshold, and resolved Visi outcome including override flags.
@@ -72,9 +72,10 @@ Dispatch has four save slots: `SaveSlot0.sav` through `SaveSlot3.sav`. Files end
 4. **Impulse Under Pressure** — five tracked hot-headed vs cool-headed calls.
 5. **Team Trust** — five tracked trust signals.
 6. **SDN HR Verdict** — save-aware roast with **Re-roll** and **Copy dossier** actions.
-7. **Rarest Picks & HR Roasts** — your five rarest picks by global pick rate, with dry HR commentary.
-8. **What-if Simulator** — adjust Hero/Antihero (0–40), Mentor (0–60), Sweet Exit (0–15), and route flags to test the game's gates without editing your save.
-9. **Narrative Choices Chart** — dialogue choice count by episode.
+7. **Player Persona (MBTI-inspired, fan-made)** — a clearly labeled playstyle readout, not a psychological test. Four evidence-backed axes: **Squad vs Solo** (team trust), **Crowd vs Contrarian** (node-normalized global pick rate), **Pragmatic vs Compassionate** (Hero/Antihero + Shroud outcome), and **Measured vs Impulsive** (impulse checks). Includes a decorative 4-letter code/archetype, sample sizes, confidence tags (`clearer` / `thin margin` / `no data`), and `?` for missing data.
+8. **Rarest Picks & HR Roasts** — your five rarest picks by global pick rate, with dry HR commentary.
+9. **What-if Simulator** — adjust Hero/Antihero (0–40), Mentor (0–60), Sweet Exit (0–15), and route flags to test the game's gates without editing your save.
+10. **Narrative Choices Chart** — dialogue choice count by episode.
 
 ### Trophy Case — All 36 Official Trophies
 
@@ -92,6 +93,8 @@ Audits every official Dispatch achievement/trophy against data actually stored i
 - Handles duplicate option IDs across nodes by resolving the save's `CHOICE_` GUID key against the extracted node map
 - Responsive scene stills (**640px / 320px WebP**), specific choice images where available, and a keyboard-accessible **lightbox** with focus return
 - Search across choice/speaker/context, episode chips, speaker filter, **Save order / Episode / Rarest first** sort, and toggles for context, only-with-line, only-specific-stills, and QTE placeholders
+- **Choice Planner** toggle — browse every catalog option (488 node options / 426 unique IDs) grouped by episode, with **PICKED / UNTESTED** badges for the current save, search, speaker filter, and rarity percentages
+- **Spoiler Guard** — hide choices and context after a chosen episode (EP 1–8) in both Dialogue Choices and the Planner; the toolbar and transcript summary show when it is active
 - Static snapshot of global pick percentages with graceful fallback when an option has no stats
 - QTE/placeholder entries (`SUCCESS`, `Untitled Sequence`, etc.) hidden by default; unknown future option IDs still render safely
 - Verified coverage on the reference save: **107/123** narrative choices have a preceding line; the remaining 16 use clearly labeled fallback context
@@ -114,7 +117,9 @@ Audits every official Dispatch achievement/trophy against data actually stored i
 - **Compare** — load a second local save and see changed stats plus choices unique to each run.
 - **Export JSON** — download the complete parsed profile/query data (stats + decoded choices) as JSON.
 - **MD** — download a Markdown dossier summary.
+- **PNG** — export a 1200×630 shareable profile card (ending, core counters, HR verdict, derived-trophy count) drawn locally on canvas; no save file included.
 - **Print** — dedicated print CSS for a clean PDF-friendly view.
+- **PT-BR interface toggle** — header language button switches the app chrome and main controls to Portuguese; game dialogue and HR copy remain in their original English.
 - **PWA / offline** — manifest + service worker with network-first cache fallback.
 
 ## Why Trust It?
@@ -143,7 +148,7 @@ Audits every official Dispatch achievement/trophy against data actually stored i
 
 - **Local-only parsing.** The `.sav` file is read in your browser with the File API (`file.arrayBuffer()`) and `DataView`/`TextDecoder`. There is no backend receiving the file.
 - **No analytics or third-party scripts.** The app does not load Google Analytics, external fonts, or remote scripts. Fonts and images are served from this repository.
-- **No external requests required at runtime.** The app works offline after the first load (service worker cache); only badges and repository links in this README are external images/links when viewed on GitHub.
+- **No external requests required at runtime.** The app works offline after the first load (service worker cache); only badges and repository links in this README are external images/links when viewed on GitHub. `robots.txt` and `sitemap.xml` provide crawl metadata for the GitHub Pages site.
 - **Permalinks contain profile data.** A `Link` URL encodes tracked numeric/boolean stats plus compact choice IDs (node-aware). It does not contain your raw `.sav`, but it *is* shareable profile data — treat it like a screenshot of your choices.
 - **Exports stay on your device.** JSON, Markdown, and Print outputs are generated locally.
 
@@ -151,6 +156,7 @@ Audits every official Dispatch achievement/trophy against data actually stored i
 
 ```bash
 npm test
+npm run test:browser
 ```
 
 Expected output:
@@ -158,6 +164,8 @@ Expected output:
 ```text
 ok: 426 options, 189 node scenes, 402 global stats, personality + extraction cases passed
 ok: 36 trophies, base 15/9/12 earned/locked/unknown
+ok: player profile cases passed (ESTP / ENFJ / unknown-safe)
+ok: browser smoke passed (persona ESFJ, 4 choices, 450 planner options, PNG ... bytes)
 ```
 
 The suites cover:
@@ -167,7 +175,9 @@ The suites cover:
 - Node-aware + legacy permalink round-tripping
 - Personality threshold logic (Hero/Antihero/Everyman/ties/unknown)
 - Trophy derivation (36 unique trophies, exclusive branches, community-choice handling, empty/minimal gameplay records)
+- Player Persona derivation (node-normalized pick rate, ESTP/ENFJ fixtures, unknown-safe `????` fallback, confidence/sample metadata)
 - Malformed/missing `SGP_`/`PHD_` records fail safely to empty defaults
+- Browser smoke test (`tests/browser_smoke.mjs`, runs in CI with Chrome): loads a synthetic permalink, verifies Player Persona, Dialogue Choices, Choice Planner, Spoiler Guard, PNG export and the PT-BR toggle with zero uncaught exceptions
 
 The reference save was also verified in headless Chrome: all tabs render, 123 narrative choices load, the Trophy Case shows 36 cards with 14/11/11 states, filters work, the six desktop tabs stay on one row, and there are zero uncaught page exceptions.
 
@@ -190,7 +200,9 @@ The reference save was also verified in headless Chrome: all tabs render, 123 na
 - **Transcript coverage:** on the reference save, 16 of 123 cards have no stored preceding line and use clearly labeled fallback context (not invented dialogue).
 - **Global pick rates are a static snapshot:** offline percentages can drift over time, especially the dynamic "least popular" donut/store trophies.
 - **Permalink scope:** includes tracked stats and node-aware choice IDs, not raw `SGP_`/`PHD_` gameplay records; gameplay trophies therefore show as **Not in save** when opened from a permalink.
-- **English UI** and no cloud sync/account system.
+- **Player Persona accuracy:** the MBTI-inspired persona is fan-made gameplay entertainment, not a validated psychometric instrument. Each axis names the actual save signal it uses and shows sample size/confidence; the 4-letter code is decorative shorthand.
+- **Language coverage:** the **PT-BR** toggle localizes the interface chrome and main controls; game dialogue, catalog content, and generated HR copy remain in their original English.
+- **No cloud sync/account system** and no Steam/PSN integration.
 
 ## Project Layout
 
@@ -207,6 +219,8 @@ choice_node_scenes.js          Node scene stills (640px/320px WebP)
 choice_global_stats.js         Static global pick-rate snapshot (402 options)
 trophy_catalog.js              36 official trophy names/requirements/categories
 trophy_logic.js                Save → Earned/Locked/Not-in-save trophy derivation
+player_profile.js              Fan-made MBTI-inspired playstyle axes + archetypes
+robots.txt, sitemap.xml        Crawl/index metadata for GitHub Pages
 gvas_parser/sav_reader.js      Unreal GVAS .sav reader
 gvas_parser/sav_properties.js  GVAS property parsers (including map key types)
 gvas_parser/choice_decoder.js  CHOICE_ decoding + node-aware choice permalinks
@@ -217,7 +231,7 @@ assets/img/                    UI images, choice/scene stills, README screenshot
 assets/fonts/                  Self-hosted OFL fonts
 manifest.webmanifest, sw.js    PWA manifest and offline cache
 worker/index.js                Optional Cloudflare Worker for OG/permalink previews
-tests/                         Node test suites (choice data + trophy derivation)
+tests/                         Node suites + Chrome browser smoke test
 .github/workflows/test.yml     CI: runs npm test on push/PR
 THIRD_PARTY_NOTICES.md         Upstream and third-party license notices
 LICENSE                        MIT License
@@ -273,6 +287,10 @@ No. The Link button encodes tracked numeric/boolean stats plus compact choice ID
 ### Which game version does it support?
 
 It targets standard Unreal Engine 4.27 GVAS save files from the PC release of Dispatch. Very old, modded, or platform-specific save formats may not parse the same way.
+
+### Does it have a Portuguese interface or MBTI/personality section?
+
+Yes. The header **PT-BR / EN** button switches the interface chrome and main controls to Portuguese (game dialogue and HR copy stay in English). Profile Analysis includes a **Player Persona (MBTI-inspired, fan-made)** card with evidence-backed playstyle axes, sample counts, confidence tags, and a plain disclaimer that it is not a clinical assessment.
 
 ### Is it affiliated with AdHoc Studio?
 

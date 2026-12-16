@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dispatch Save File Viewer &amp; Choices Tracker — SDN Records Department</title>
-    <meta name="description" content="Free browser-based Dispatch save file viewer, stats analyzer, and choices tracker. Read your SaveSlot.sav, see career and relationship milestones, Mentor Score, Hero/Antihero totals, and dialogue choices for all 8 episodes including Episode 6. No upload.">
-    <meta name="keywords" content="Dispatch save file viewer, Dispatch choices tracker, Dispatch save analyzer, Dispatch SaveSlot0.sav, Dispatch Episode 6 choices, Dispatch stats tracker, Dispatch relationship choices, SDN Records Department">
+    <meta name="description" content="Free browser-based Dispatch save file viewer, stats analyzer, 36-trophy audit, profile analysis, and choice planner. Read SaveSlot.sav locally, see career and relationship milestones, Mentor Score, Hero/Antihero totals, player persona, and dialogue choices for all 8 episodes including Episode 6. No upload.">
+    <meta name="keywords" content="Dispatch save file viewer, Dispatch choices tracker, Dispatch save analyzer, Dispatch SaveSlot0.sav, Dispatch Episode 6 choices, Dispatch stats tracker, Dispatch relationship choices, Dispatch achievements audit, Dispatch choice planner, SDN Records Department">
     <meta name="robots" content="index,follow">
     <link rel="canonical" href="https://vander-x.github.io/sdn_records_department/">
     <link rel="manifest" href="./manifest.webmanifest">
@@ -16,13 +16,13 @@
     <meta property="og:type"        content="website">
     <meta property="og:url"         content="https://vander-x.github.io/sdn_records_department/">
     <meta property="og:title"       content="Dispatch Save File Viewer &amp; Choices Tracker — SDN Records Department">
-    <meta property="og:description" content="Drop your Dispatch SaveSlot.sav in your browser to inspect career milestones, relationships, Mentor Score, Hero/Antihero totals, and all dialogue choices — all 8 episodes, including Episode 6.">
+    <meta property="og:description" content="Drop your Dispatch SaveSlot.sav in your browser to inspect career milestones, relationships, verified ending gates, a 36-trophy audit, profile analysis, and all dialogue choices across Episodes 1–8.">
     <meta property="og:image"       content="https://vander-x.github.io/sdn_records_department/assets/img/rob.webp">
 
     <!-- Twitter / X -->
     <meta name="twitter:card"        content="summary_large_image">
     <meta name="twitter:title"       content="Dispatch Save File Viewer &amp; Choices Tracker — SDN Records Department">
-    <meta name="twitter:description" content="Free local-only Dispatch save analyzer and choice tracker. See your milestones, stats, relationships, and dialogue choices across Episodes 1–8.">
+    <meta name="twitter:description" content="Free local-only Dispatch save analyzer, trophy audit, player profile, and choice planner. See your milestones, stats, relationships, and choices across Episodes 1–8.">
     <meta name="twitter:image"       content="https://vander-x.github.io/sdn_records_department/assets/img/rob.webp">
 
     <script type="application/ld+json">
@@ -31,7 +31,7 @@
       "@type": "WebApplication",
       "name": "SDN Records Department",
       "alternateName": "Dispatch Save File Viewer & Choices Tracker",
-      "description": "Free browser-based Dispatch save file viewer, stats analyzer, and choices tracker for all 8 episodes including Episode 6. Parses SaveSlot.sav locally without uploading it.",
+      "description": "Free browser-based Dispatch save file viewer, stats analyzer, 36-trophy audit, profile analysis, and choice planner for all 8 episodes including Episode 6. Parses SaveSlot.sav locally without uploading it.",
       "applicationCategory": "GameApplication",
       "operatingSystem": "Windows, Linux, Steam Deck (browser)",
       "browserRequirements": "Requires JavaScript",
@@ -82,6 +82,7 @@
             <div class="dispatch-header-tools">
                 <button type="button" class="header-chip" id="hrMemoBtn">&#x260E; HR memo</button>
                 <button type="button" class="header-chip" id="titleCycleBtn">&#x21BB; Job title</button>
+                <button type="button" class="header-chip" id="langToggleBtn" aria-label="Switch interface language">PT-BR</button>
             </div>
         </div>
         <div class="dispatch-splat" aria-hidden="true">!</div>
@@ -201,6 +202,7 @@
             </div>
             <button class="btn-eject" id="exportBtn" title="Download stats, choices, and profile analysis as JSON">&#x2913; Export</button>
             <button class="btn-eject" id="exportMdBtn" title="Download a Markdown dossier">&#x2913; MD</button>
+            <button class="btn-eject" id="exportPngBtn" title="Download a shareable profile card as PNG (no save file included)">&#x1F5BC; PNG</button>
             <button class="btn-eject" id="printBtn" title="Print or save this dossier as PDF">&#x2399; Print</button>
             <button class="btn-eject" id="compareBtn" title="Compare this save with another SaveSlot file">&#x21C4; Compare</button>
             <input type="file" id="compareInput" class="d-none" accept=".sav" aria-label="Second Dispatch save file for comparison">
@@ -334,6 +336,20 @@
                                 <label class="choice-toggle"><input type="checkbox" id="onlyContext"> Only with line</label>
                                 <label class="choice-toggle"><input type="checkbox" id="onlySpecificImage"> Only specific stills</label>
                                 <label class="choice-toggle"><input type="checkbox" id="showQte"> Show QTE placeholders</label>
+                                <label class="choice-toggle"><input type="checkbox" id="plannerMode"> Choice planner (all options)</label>
+                                <label class="choice-toggle choice-spoiler">Spoiler guard
+                                    <select id="spoilerGuard" class="choice-select choice-select--inline" aria-label="Hide spoilers after episode">
+                                        <option value="all">Off</option>
+                                        <option value="1">Up to EP 1</option>
+                                        <option value="2">Up to EP 2</option>
+                                        <option value="3">Up to EP 3</option>
+                                        <option value="4">Up to EP 4</option>
+                                        <option value="5">Up to EP 5</option>
+                                        <option value="6">Up to EP 6</option>
+                                        <option value="7">Up to EP 7</option>
+                                        <option value="8">Up to EP 8</option>
+                                    </select>
+                                </label>
                             </div>
                         </div>
                         <div class="choice-episode-filters" id="choiceEpisodeFilters" role="group" aria-label="Filter choices by episode"></div>

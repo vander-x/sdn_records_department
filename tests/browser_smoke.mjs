@@ -1,0 +1,229 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { stats_to_hash_map } from '../gvas_parser/permalink_map.js';
+import { encodeChoiceIds } from '../gvas_parser/choice_decoder.js';
+import { choice_node_catalog } from '../choice_nodes.js';
+import { choice_catalog } from '../choice_catalog.js';
+import { choice_global_stats } from '../choice_global_stats.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function findChrome() {
+    const candidates = [
+        process.env.CHROME_PATH,
+        '/usr/bin/google-chrome-stable',
+        '/usr/bin/google-chrome',
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/opt/google/chrome/chrome',
+    ].filter(Boolean);
+    for (const candidate of candidates) if (fs.existsSync(candidate)) return candidate;
+    for (const name of ['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser']) {
+        const found = spawnSync('which', [name], { encoding: 'utf8' });
+        if (found.status === 0 && found.stdout.trim()) return found.stdout.trim();
+    }
+    return null;
+}
+
+const chromePath = findChrome();
+if (!chromePath) {
+    console.log('browser smoke: skipped (no Chrome/Chromium executable found)');
+    process.exit(0);
+}
+
+async function makePermalink(baseUrl) {
+    const stats = {
+        'NV_Robert Hero': 20,
+        'NV_Robert Antihero': 6,
+        'NV_RobertMentorCounter': 42,
+        'NV_SweetExitCounter': 9,
+        'BV_Told Team Robert': 0,
+        'BV_Untie Invisigal': 1,
+        'BV_Save ZTeamer': 1,
+        'BV_Blamed Visi': 0,
+        'BV_102 Fist Bump Royd': 1,
+        'BV_Robert Killed Shroud': 0,
+        'BV_104 Kissed Blazer': 1,
+        'BV_Chose Invisigal': 0,
+        'BV_BackedOutBlazer': 0,
+        'BV_Leaned In': 0,
+    };
+    let bp = 0n;
+    let bv = 0n;
+    const parts = [];
+    for (const [name, value] of Object.entries(stats)) {
+        const entry = stats_to_hash_map[name];
+        if (!entry) continue;
+        if (entry.type === 'boolean') {
+            const bit = 1n << BigInt(entry.id);
+            bp |= bit;
+            if (value) bv |= bit;
+        } else {
+            parts.push(`${entry.id}:${value}`);
+        }
+    }
+    const choices = [];
+    for (const [node, meta] of Object.entries(choice_node_catalog)) {
+        const optionIds = meta.options ?? [];
+        const rated = optionIds
+            .map(id => ({ id, percent: choice_global_stats[id]?.percent }))
+            .filter(item => typeof item.percent === 'number' && choice_catalog[item.id]);
+        if (!rated.length) continue;
+        const avg = rated.reduce((sum, item) => sum + item.percent, 0) / rated.length;
+        const popular = rated.find(item => item.percent >= avg) ?? rated[0];
+        choices.push({ node, optionId: popular.id });
+        if (choices.length >= 6) break;
+    }
+    const choicePart = await encodeChoiceIds(choices);
+    const payload = [`bp:${bp}`, `bv:${bv}`, ...parts];
+    if (choicePart) payload.push(`c:${choicePart}`);
+    return `${baseUrl}/?s=${Buffer.from(payload.join('|')).toString('base64')}`;
+}
+
+const mime = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.webmanifest': 'application/manifest+json',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.svg': 'image/svg+xml',
+    '.woff2': 'font/woff2',
+    '.ico': 'image/x-icon',
+    '.txt': 'text/plain; charset=utf-8',
+    '.xml': 'application/xml; charset=utf-8',
+};
+
+const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    let relative = decodeURIComponent(url.pathname);
+    if (relative === '/') relative = '/index.html';
+    const filePath = path.resolve(root, `.${relative}`);
+    if (!filePath.startsWith(root) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+    }
+    res.writeHead(200, { 'Content-Type': mime[path.extname(filePath)] || 'application/octet-stream' });
+    fs.createReadStream(filePath).pipe(res);
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const port = server.address().port;
+const baseUrl = `http://127.0.0.1:${port}`;
+const permalink = await makePermalink(baseUrl);
+
+const debugPort = 9400 + Math.floor(Math.random() * 200);
+const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdn-browser-smoke-'));
+const chrome = spawn(chromePath, [
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--window-size=1440,1000',
+    `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profileDir}`, permalink,
+], { stdio: ['ignore', 'ignore', 'pipe'] });
+
+async function getTarget() {
+    for (let i = 0; i < 80; i++) {
+        try {
+            const list = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
+            const page = list.find(item => item.type === 'page' && item.url.includes(`127.0.0.1:${port}`));
+            if (page) return page;
+        } catch {}
+        await sleep(150);
+    }
+    throw new Error('Chrome target did not start');
+}
+
+let ws;
+try {
+    const target = await getTarget();
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+    let nextId = 0;
+    const pending = new Map();
+    const exceptions = [];
+    ws.onmessage = event => {
+        const msg = JSON.parse(event.data);
+        if (msg.method === 'Runtime.exceptionThrown') exceptions.push(msg.params.exceptionDetails.text);
+        if (msg.id && pending.has(msg.id)) {
+            const { resolve, reject } = pending.get(msg.id);
+            pending.delete(msg.id);
+            msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);
+        }
+    };
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+        const id = ++nextId;
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify({ id, method, params }));
+    });
+    const evalJs = async expression => {
+        const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+        if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+        return result.result.value;
+    };
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await sleep(900);
+
+    const state = JSON.parse(await evalJs(`(async () => {
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        await sleep(200);
+        document.getElementById('tab-btn-profile-analysis').click();
+        await sleep(100);
+        const persona = document.querySelector('#playerProfileCard .player-profile-letters')?.textContent || '';
+        document.getElementById('tab-btn-dialogue-choices').click();
+        await sleep(100);
+        const defaultChoices = document.querySelectorAll('#choicesList .choice-card').length;
+        document.getElementById('plannerMode').click();
+        await sleep(100);
+        const plannerCards = document.querySelectorAll('#choicesList .planner-card').length;
+        const pickedCards = document.querySelectorAll('#choicesList .planner-card--picked').length;
+        const guard = document.getElementById('spoilerGuard');
+        guard.value = '2';
+        guard.dispatchEvent(new Event('change', { bubbles: true }));
+        await sleep(100);
+        const guardedTitles = [...document.querySelectorAll('#choicesList .journey-episode-title')].map(el => el.textContent);
+        guard.value = 'all';
+        guard.dispatchEvent(new Event('change', { bubbles: true }));
+        document.getElementById('plannerMode').click();
+        await sleep(100);
+        window.__png = { clicked: null, size: 0 };
+        const origCreate = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = blob => { window.__png.size = blob.size; return origCreate(blob); };
+        HTMLAnchorElement.prototype.click = function () { window.__png.clicked = this.download; };
+        document.getElementById('exportPngBtn').click();
+        await sleep(350);
+        document.getElementById('langToggleBtn').click();
+        await sleep(100);
+        return JSON.stringify({
+            errorVisible: !document.getElementById('errorDisplay').classList.contains('d-none'),
+            persona,
+            defaultChoices,
+            plannerCards,
+            pickedCards,
+            guardedTitles,
+            png: window.__png,
+            lang: document.documentElement.lang,
+            ptTab: document.querySelector('.paper-tab[data-tab="trophy-case"]')?.textContent,
+        });
+    })()`));
+    await evalJs(`document.getElementById('langToggleBtn').click(); true`);
+    if (state.errorVisible) throw new Error('Error panel is visible');
+    if (!state.persona || state.persona.includes('?')) throw new Error(`Bad persona code: ${state.persona}`);
+    if (state.defaultChoices < 1) throw new Error('No dialogue choices rendered');
+    if (state.plannerCards < 400 || state.pickedCards < 1) throw new Error(`Planner incomplete: ${state.plannerCards}/${state.pickedCards}`);
+    if (!state.guardedTitles.every(title => /Episode (1|2)\b/.test(title))) throw new Error(`Spoiler guard leaked: ${state.guardedTitles.join(', ')}`);
+    if (state.png.clicked !== 'dispatch-profile-card.png' || state.png.size < 1000) throw new Error(`PNG export failed: ${JSON.stringify(state.png)}`);
+    if (state.lang !== 'pt-BR' || state.ptTab !== 'Troféus') throw new Error('PT-BR toggle failed');
+    if (exceptions.length) throw new Error(`Page exceptions: ${exceptions.join('; ')}`);
+    console.log(`ok: browser smoke passed (persona ${state.persona}, ${state.defaultChoices} choices, ${state.plannerCards} planner options, PNG ${state.png.size} bytes)`);
+} finally {
+    try { ws?.close(); } catch {}
+    chrome.kill('SIGTERM');
+    server.close();
+    await sleep(100);
+    try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch {}
+}

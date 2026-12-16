@@ -1,7 +1,7 @@
 {
   "name": "SDN Records Department — Dispatch Save File Viewer & Choices Tracker",
   "short_name": "SDN Records",
-  "description": "Free browser-based Dispatch save analyzer: milestones, stats, relationships, and dialogue choices for all 8 episodes including Episode 6.",
+  "description": "Free browser-based Dispatch save analyzer: milestones, stats, relationships, trophy audit, player profile, choice planner, and dialogue choices for all 8 episodes including Episode 6.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

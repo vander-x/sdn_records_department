@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://vander-x.github.io/sdn_records_department/sitemap.xml

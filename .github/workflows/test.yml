@@ -16,6 +16,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: Run save/catalog/trophy tests
+          node-version: 22
+      - name: Run save/catalog/trophy/persona tests
         run: npm test
+      - uses: browser-actions/setup-chrome@v1
+      - name: Run browser smoke test
+        run: npm run test:browser

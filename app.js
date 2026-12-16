@@ -5,6 +5,10 @@
     import { robertPersonality, HERO_ENDING_THRESHOLD, ANTIHERO_ENDING_THRESHOLD } from './gvas_parser/personality.js';
     import { player_journey } from './stats_catalog.js';
     import { buildTrophies } from './trophy_logic.js';
+    import { buildPlayerProfile } from './player_profile.js';
+    import { choice_node_catalog } from './choice_nodes.js';
+    import { choice_catalog } from './choice_catalog.js';
+    import { choice_global_stats } from './choice_global_stats.js';
 
     const uploadZone     = document.getElementById('uploadZone');
     const fileInput      = document.getElementById('fileInput');
@@ -26,6 +30,7 @@
     const savepathClose  = document.getElementById('savepathClose');
     const exportBtn      = document.getElementById('exportBtn');
     const exportMdBtn    = document.getElementById('exportMdBtn');
+    const exportPngBtn   = document.getElementById('exportPngBtn');
     const printBtn       = document.getElementById('printBtn');
     const compareBtn     = document.getElementById('compareBtn');
     const compareInput   = document.getElementById('compareInput');
@@ -36,6 +41,8 @@
     const onlyContext    = document.getElementById('onlyContext');
     const onlySpecificImage = document.getElementById('onlySpecificImage');
     const showQte        = document.getElementById('showQte');
+    const plannerMode    = document.getElementById('plannerMode');
+    const spoilerGuard   = document.getElementById('spoilerGuard');
     const choicesCount   = document.getElementById('choicesCount');
     const choicesList    = document.getElementById('choicesList');
     const choiceEpisodeFilters = document.getElementById('choiceEpisodeFilters');
@@ -53,6 +60,7 @@
     const dispatchBadge  = document.getElementById('dispatchBadge');
     const hrMemoBtn      = document.getElementById('hrMemoBtn');
     const titleCycleBtn  = document.getElementById('titleCycleBtn');
+    const langToggleBtn  = document.getElementById('langToggleBtn');
     const dispatchTicker = document.getElementById('dispatchTicker');
     const tickerText     = document.getElementById('tickerText');
     const statsFilterRow = document.getElementById('statsFilterRow');
@@ -70,6 +78,9 @@
     let currentTrophyData = null;
     let trophyFilter = 'all';
     let selectedChoiceEpisode = 'all';
+    let spoilerGuardEpisode = 'all';
+    let uiLanguage = 'en';
+    let plannerEntries = null;
     let currentHrVerdicts = [];
     let currentVerdictIndex = 0;
     let lastProfileSummary = null;
@@ -965,6 +976,9 @@
     function renderChoices(choices) {
         allChoices = choices ?? [];
         selectedChoiceEpisode = 'all';
+        spoilerGuardEpisode = 'all';
+        if (spoilerGuard) spoilerGuard.value = 'all';
+        if (plannerMode) plannerMode.checked = false;
         if (choiceSpeakerFilter) choiceSpeakerFilter.value = 'all';
         if (choiceSort) choiceSort.value = 'chronological';
         if (onlyContext) onlyContext.checked = false;
@@ -978,12 +992,17 @@
     function renderChoiceSpeakerFilter() {
         if (!choiceSpeakerFilter) return;
         const current = choiceSpeakerFilter.value || 'all';
-        const speakers = [...new Set(allChoices
-            .filter(c => c.text == null || !CHOICE_PLACEHOLDERS.has(c.text))
-            .map(c => c.speaker)
-            .filter(Boolean))]
-            .sort((a, b) => a.localeCompare(b));
-        choiceSpeakerFilter.innerHTML = '<option value="all">All speakers</option>' + speakers
+        const plannerSpeakers = plannerMode?.checked
+            ? Object.values(choice_node_catalog).map(meta => meta.speaker).filter(Boolean)
+            : [];
+        const speakers = [...new Set([
+            ...allChoices
+                .filter(c => c.text == null || !CHOICE_PLACEHOLDERS.has(c.text))
+                .map(c => c.speaker)
+                .filter(Boolean),
+            ...plannerSpeakers,
+        ])].sort((a, b) => a.localeCompare(b));
+        choiceSpeakerFilter.innerHTML = `<option value="all">${uiLanguage === 'pt-BR' ? 'Todos os falantes' : 'All speakers'}</option>` + speakers
             .map(speaker => `<option value="${escapeHtml(speaker)}">${escapeHtml(speaker)}</option>`)
             .join('');
         choiceSpeakerFilter.value = speakers.includes(current) ? current : 'all';
@@ -998,19 +1017,31 @@
 
     function renderChoicesContextSummary() {
         if (!choicesContextSummary) return;
-        const narrative = allChoices.filter(choice => choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text));
+        const narrative = allChoices.filter(choice => {
+            if (choice.text != null && CHOICE_PLACEHOLDERS.has(choice.text)) return false;
+            if (spoilerGuardEpisode !== 'all' && (choice.episode ?? 0) > spoilerGuardEpisode) return false;
+            return true;
+        });
         const withContext = narrative.filter(choice => choice.context).length;
         if (!narrative.length) {
             choicesContextSummary.innerHTML = '';
             return;
         }
-        choicesContextSummary.innerHTML = `<span>Transcript coverage:</span> <strong>${withContext}/${narrative.length}</strong> narrative choices include a preceding line from the dialogue data. Missing lines are marked rather than invented.`;
+        const pt = uiLanguage === 'pt-BR';
+        const guardNote = spoilerGuardEpisode !== 'all'
+            ? ` <span class="spoiler-guard-note">${pt ? `Spoiler guard ativo: escondendo depois do EP ${spoilerGuardEpisode}.` : `Spoiler guard active: hiding content after EP ${spoilerGuardEpisode}.`}</span>`
+            : '';
+        choicesContextSummary.innerHTML = `<span>${pt ? 'Cobertura de transcrição:' : 'Transcript coverage:'}</span> <strong>${withContext}/${narrative.length}</strong> ${pt ? 'escolhas narrativas incluem a fala anterior; linhas ausentes são marcadas, não inventadas.' : 'narrative choices include a preceding line from the dialogue data. Missing lines are marked rather than invented.'}${guardNote}`;
     }
 
     function renderChoiceEpisodeFilters() {
         if (!choiceEpisodeFilters) return;
-        const episodes = [...new Set(allChoices.filter(c => c.text == null || !CHOICE_PLACEHOLDERS.has(c.text)).map(c => c.episode))]
+        const sourceEpisodes = plannerMode?.checked
+            ? Object.values(choice_node_catalog).map(meta => meta.episode)
+            : allChoices.filter(c => c.text == null || !CHOICE_PLACEHOLDERS.has(c.text)).map(c => c.episode);
+        const episodes = [...new Set(sourceEpisodes)]
             .filter(ep => ep != null)
+            .filter(ep => spoilerGuardEpisode === 'all' || ep <= spoilerGuardEpisode)
             .sort((a, b) => a - b);
         if (!episodes.length) {
             choiceEpisodeFilters.innerHTML = '';
@@ -1028,6 +1059,10 @@
 
     function renderChoicesList() {
         if (!choicesList) return;
+        if (plannerMode?.checked) {
+            renderChoicePlanner();
+            return;
+        }
         const query = (choiceSearch?.value || '').trim().toLowerCase();
         const includePlaceholders = Boolean(showQte?.checked);
         const contextEnabled = showContext ? Boolean(showContext.checked) : true;
@@ -1038,6 +1073,7 @@
         const filtered = allChoices.filter(choice => {
             const isPlaceholder = choice.text != null && CHOICE_PLACEHOLDERS.has(choice.text);
             if (isPlaceholder && !includePlaceholders) return false;
+            if (spoilerGuardEpisode !== 'all' && (choice.episode ?? 0) > spoilerGuardEpisode) return false;
             if (selectedChoiceEpisode !== 'all' && choice.episode !== selectedChoiceEpisode) return false;
             if (speakerFilter !== 'all' && choice.speaker !== speakerFilter) return false;
             if (requireContext && !choice.context) return false;
@@ -1146,6 +1182,111 @@
         choicesList.innerHTML = html;
     }
 
+    function getPlannerEntries() {
+        if (plannerEntries) return plannerEntries;
+        plannerEntries = [];
+        for (const [node, meta] of Object.entries(choice_node_catalog)) {
+            (meta?.options ?? []).forEach((optionId, index) => {
+                plannerEntries.push({
+                    node,
+                    episode: meta.episode ?? 0,
+                    speaker: meta.speaker ?? '',
+                    context: meta.context ?? '',
+                    optionId,
+                    index,
+                    text: choice_catalog[optionId]?.text ?? null,
+                    globalStats: choice_global_stats[optionId] ?? null,
+                });
+            });
+        }
+        plannerEntries.sort((a, b) =>
+            (a.episode ?? 0) - (b.episode ?? 0) ||
+            a.node.localeCompare(b.node) ||
+            a.index - b.index
+        );
+        return plannerEntries;
+    }
+
+    function renderChoicePlanner() {
+        if (!choicesList) return;
+        const pt = uiLanguage === 'pt-BR';
+        const query = (choiceSearch?.value || '').trim().toLowerCase();
+        const includePlaceholders = Boolean(showQte?.checked);
+        const speakerFilter = choiceSpeakerFilter?.value || 'all';
+        const pickedByNodeOption = new Set((allChoices ?? []).map(c => `${c.node || ''}:${c.optionId}`));
+        const pickedWithoutNode = new Set((allChoices ?? []).filter(c => !c.node).map(c => c.optionId));
+        const isPicked = entry => pickedByNodeOption.has(`${entry.node}:${entry.optionId}`) || pickedWithoutNode.has(entry.optionId);
+        const allEntries = getPlannerEntries();
+
+        const filtered = allEntries.filter(entry => {
+            const isPlaceholder = entry.text != null && CHOICE_PLACEHOLDERS.has(entry.text);
+            if (isPlaceholder && !includePlaceholders) return false;
+            if (spoilerGuardEpisode !== 'all' && (entry.episode ?? 0) > spoilerGuardEpisode) return false;
+            if (selectedChoiceEpisode !== 'all' && entry.episode !== selectedChoiceEpisode) return false;
+            if (speakerFilter !== 'all' && entry.speaker !== speakerFilter) return false;
+            if (!query) return true;
+            const haystack = [
+                entry.text,
+                entry.context,
+                entry.speaker,
+                entry.globalStats?.text,
+                entry.episode ? `episode ${entry.episode}` : '',
+                formatNodeLabel(entry.node),
+            ].filter(Boolean).join(' ').toLowerCase();
+            return haystack.includes(query);
+        });
+
+        if (choicesCount) {
+            choicesCount.textContent = pt
+                ? `${filtered.length} de ${allEntries.length} opções`
+                : `${filtered.length} of ${allEntries.length} options`;
+        }
+
+        const byEpisode = new Map();
+        for (const entry of filtered) {
+            if (!byEpisode.has(entry.episode)) byEpisode.set(entry.episode, []);
+            byEpisode.get(entry.episode).push(entry);
+        }
+        const episodes = [...byEpisode.keys()].sort((a, b) => (a ?? 0) - (b ?? 0));
+        let html = '<div class="journey-wrap planner-wrap">';
+        html += `<div class="choice-planner-intro"><strong>${pt ? 'Choice planner' : 'Choice planner'}</strong> — ${pt
+            ? 'todas as opções do catálogo, marcando as que já aparecem no save. Use a busca, filtros de episódio/falante e o spoiler guard.'
+            : 'every catalog option, with options already present in this save marked. Use search, episode/speaker filters, and the spoiler guard.'}</div>`;
+        for (const episode of episodes) {
+            const items = byEpisode.get(episode);
+            const pickedCount = items.filter(isPicked).length;
+            html += `<div class="journey-episode-title">${pt ? 'Episódio' : 'Episode'} ${episode || '—'} <span class="journey-episode-count">(${pickedCount} ${pt ? 'escolhidas' : 'picked'} / ${items.length})</span></div><ul class="choice-list planner-list">`;
+            html += items.map(entry => {
+                const picked = isPicked(entry);
+                const label = entry.text != null
+                    ? escapeHtml(cleanChoiceText(entry.text))
+                    : `Unknown option — <code>${escapeHtml(entry.optionId)}</code>`;
+                const meta = [
+                    entry.speaker ? formatSpeaker(entry.speaker) : null,
+                    formatNodeLabel(entry.node),
+                ].filter(Boolean).join(' · ');
+                const pct = entry.globalStats
+                    ? `<span class="planner-pct">${entry.globalStats.percent}% ${pt ? 'dos jogadores' : 'of players'}</span>`
+                    : '';
+                return `<li class="planner-card${picked ? ' planner-card--picked' : ''}">
+                    <span class="planner-status">${picked ? (pt ? 'ESCOLHIDA' : 'PICKED') : (pt ? 'NÃO TESTADA' : 'UNTESTED')}</span>
+                    <div class="planner-body">
+                        <span class="planner-text">${label}</span>
+                        <span class="planner-meta">${escapeHtml(meta)}</span>
+                        ${entry.context ? `<span class="planner-context">${escapeHtml(cleanChoiceText(entry.context))}</span>` : ''}
+                        ${pct}
+                    </div>
+                </li>`;
+            }).join('');
+            html += '</ul>';
+        }
+        if (!episodes.length) {
+            html += `<div class="journey-empty">${pt ? 'Nenhuma opção corresponde aos filtros. HR fingiu que não viu.' : 'No options match. HR is pretending not to notice.'}</div>`;
+        }
+        html += '</div>';
+        choicesList.innerHTML = html;
+    }
+
     choiceEpisodeFilters?.addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-episode]');
         if (!btn) return;
@@ -1161,6 +1302,24 @@
     choiceSort?.addEventListener('change', () => renderChoicesList());
     onlyContext?.addEventListener('change', () => renderChoicesList());
     onlySpecificImage?.addEventListener('change', () => renderChoicesList());
+    plannerMode?.addEventListener('change', () => {
+        renderChoiceSpeakerFilter();
+        if (selectedChoiceEpisode !== 'all' && spoilerGuardEpisode !== 'all' && selectedChoiceEpisode > spoilerGuardEpisode) {
+            selectedChoiceEpisode = 'all';
+        }
+        renderChoiceEpisodeFilters();
+        renderChoicesContextSummary();
+        renderChoicesList();
+    });
+    spoilerGuard?.addEventListener('change', () => {
+        spoilerGuardEpisode = spoilerGuard.value === 'all' ? 'all' : Number(spoilerGuard.value);
+        if (spoilerGuardEpisode !== 'all' && selectedChoiceEpisode !== 'all' && selectedChoiceEpisode > spoilerGuardEpisode) {
+            selectedChoiceEpisode = 'all';
+        }
+        renderChoiceEpisodeFilters();
+        renderChoicesContextSummary();
+        renderChoicesList();
+    });
 
     function numberOrNull(value) {
         if (value == null || value === '') return null;
@@ -1519,6 +1678,44 @@
         </article>`;
     }
 
+    function renderPlayerProfileCard(summary, stats, choices) {
+        const narrativeChoices = (choices ?? []).filter(choice =>
+            choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text)
+        );
+        const profile = buildPlayerProfile({ summary, stats, narrativeChoices });
+        const axesHtml = profile.axes.map(axis => {
+            const sideClass = side => axis.side === side ? ' is-chosen' : '';
+            const confidence = axis.confidence === 'thin'
+                ? 'thin margin'
+                : axis.confidence === 'unknown' ? 'no data' : 'clearer';
+            const aria = `${axis.left} ${axis.leftLabel} versus ${axis.right} ${axis.rightLabel}: ${axis.leftPct}% toward ${axis.left}, result ${axis.side === '?' ? 'not enough data' : axis.side}`;
+            return `<div class="player-axis">
+                <div class="player-axis-head">
+                    <span class="player-axis-title">${escapeHtml(axis.title)}</span>
+                    <span class="player-axis-side${sideClass(axis.left)}"><strong>${axis.left}</strong> ${escapeHtml(axis.leftLabel)}</span>
+                    <span class="player-axis-side${sideClass(axis.right)}">${escapeHtml(axis.rightLabel)} <strong>${axis.right}</strong></span>
+                    <span class="player-axis-sample player-axis-sample--${escapeHtml(axis.confidence)}">${escapeHtml(axis.sample)} · ${escapeHtml(confidence)}</span>
+                </div>
+                <div class="player-axis-bar" role="img" aria-label="${escapeHtml(aria)}"><span style="width:${axis.leftPct}%"></span><i style="left:${axis.leftPct}%"></i></div>
+                <div class="player-axis-evidence">${escapeHtml(axis.evidence)}</div>
+            </div>`;
+        }).join('');
+        return `<article class="analysis-card analysis-card--wide player-profile-card" id="playerProfileCard">
+            <div class="analysis-kicker">Player persona // MBTI-inspired (fan-made)</div>
+            <div class="player-profile-grid">
+                <div class="player-profile-code">
+                    <div class="player-profile-label">Playstyle read</div>
+                    <div class="player-profile-letters">${escapeHtml(profile.code)}</div>
+                    <div class="player-profile-archetype">${escapeHtml(profile.archetype.name)}</div>
+                    <p class="player-profile-tagline">${escapeHtml(profile.archetype.tagline)}</p>
+                    <div class="player-profile-badge">Fan-made · not clinical</div>
+                </div>
+                <div class="player-profile-axes">${axesHtml}</div>
+            </div>
+            <p class="player-profile-disclaimer">${escapeHtml(profile.disclaimer)}</p>
+        </article>`;
+    }
+
     function renderWhatIfCard(stats) {
         const clamp = (value, max) => Math.max(0, Math.min(max, Number(value) || 0));
         const mentor = clamp(stats['NV_RobertMentorCounter'], 60);
@@ -1670,6 +1867,7 @@
                         <button type="button" class="btn-mini" id="copyDossierBtn">Copy dossier</button>
                     </div>
                 </article>
+                ${renderPlayerProfileCard(summary, stats, choices)}
                 ${renderRarestCard(choices)}
                 ${renderWhatIfCard(stats)}
                 <article class="analysis-card analysis-card--wide">
@@ -1742,6 +1940,9 @@
         searchInput.value = '';
         if (choiceSearch) choiceSearch.value = '';
         if (showQte) showQte.checked = false;
+        if (plannerMode) plannerMode.checked = false;
+        if (spoilerGuard) spoilerGuard.value = 'all';
+        spoilerGuardEpisode = 'all';
         variablesTable.innerHTML = '';
         varCount.textContent = '0';
         for (const id of ['tab-career-milestones', 'tab-interpersonal', 'tab-profile-analysis', 'tab-trophy-case']) {
@@ -1955,6 +2156,124 @@
         showToast('Markdown dossier exported. HR prefers bullet points.');
     }
 
+    function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
+        const words = String(text || '').split(/\s+/).filter(Boolean);
+        const lines = [];
+        let line = '';
+        for (const word of words) {
+            const test = line ? `${line} ${word}` : word;
+            if (ctx.measureText(test).width > maxWidth && line) {
+                lines.push(line);
+                line = word;
+                if (lines.length >= maxLines) break;
+            } else {
+                line = test;
+            }
+        }
+        if (line && lines.length < maxLines) lines.push(line);
+        lines.forEach((item, index) => ctx.fillText(item, x, y + index * lineHeight));
+        return lines.length;
+    }
+
+    function downloadProfileCardPng() {
+        if (!lastProfileSummary) return;
+        const s = lastProfileSummary;
+        const dossier = document.getElementById('pfDossierNo')?.textContent || '—';
+        const canvas = document.createElement('canvas');
+        canvas.width = 1200;
+        canvas.height = 630;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { showToast('Canvas unavailable in this browser.'); return; }
+
+        // Comic-HUD background
+        ctx.fillStyle = '#28524e';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = 'rgba(0,0,0,0.14)';
+        ctx.lineWidth = 18;
+        for (let x = -630; x < canvas.width + 40; x += 42) {
+            ctx.beginPath();
+            ctx.moveTo(x, canvas.height);
+            ctx.lineTo(x + 630, 0);
+            ctx.stroke();
+        }
+
+        // Paper card
+        ctx.fillStyle = '#f3e3bd';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 6;
+        ctx.fillRect(48, 40, 1104, 550);
+        ctx.strokeRect(48, 40, 1104, 550);
+
+        // Header strip
+        ctx.fillStyle = '#102529';
+        ctx.fillRect(48, 40, 1104, 90);
+        ctx.fillStyle = '#ffaa00';
+        ctx.font = '900 22px Orbitron, Arial Black, sans-serif';
+        ctx.fillText('SDN RECORDS DEPARTMENT // PERSONNEL FILE', 80, 82);
+        ctx.fillStyle = '#cfeaff';
+        ctx.font = '600 14px "Share Tech Mono", monospace';
+        ctx.fillText(`DISPATCH SAVE PROFILE · DOSSIER ${dossier}`, 80, 108);
+
+        // Left: ending and key numbers
+        ctx.fillStyle = '#6c5127';
+        ctx.font = '900 12px "Share Tech Mono", monospace';
+        ctx.fillText('ROBERT ENDING', 86, 170);
+        ctx.fillStyle = '#17110a';
+        ctx.font = '900 42px Orbitron, Arial Black, sans-serif';
+        ctx.fillText(String(s.alignment.label || 'Unknown').toUpperCase(), 86, 214);
+        ctx.fillStyle = '#3d2c14';
+        ctx.font = '600 15px "Share Tech Mono", monospace';
+        wrapCanvasText(ctx, s.alignment.description || '', 86, 244, 560, 21, 3);
+
+        ctx.fillStyle = '#17110a';
+        ctx.font = '700 16px "Share Tech Mono", monospace';
+        const statLines = [
+            `Hero ${s.alignment.hero ?? '—'}/20  ·  Antihero ${s.alignment.antihero ?? '—'}/20`,
+            `Mentor ${s.mentor.score ?? '—'}/40  ·  Sweet Exit ${s.sweetExit.score ?? '—'}/5`,
+            `Relationship: ${s.relationship ?? 'Unknown'}`,
+            `Visi outcome: ${s.visiOutcome ?? 'Unknown'}`,
+            `Narrative choices: ${s.choices.narrative}`,
+        ];
+        statLines.forEach((line, index) => ctx.fillText(line, 86, 344 + index * 27));
+
+        // Right: HR verdict + evidence chips
+        ctx.fillStyle = '#17110a';
+        ctx.fillRect(690, 160, 426, 374);
+        ctx.fillStyle = '#ffaa00';
+        ctx.font = '900 14px "Share Tech Mono", monospace';
+        ctx.fillText('SDN HR VERDICT', 716, 194);
+        ctx.fillStyle = '#fffdf6';
+        ctx.font = '700 17px "Share Tech Mono", monospace';
+        wrapCanvasText(ctx, currentHrVerdicts[currentVerdictIndex] || 'Insufficient data for a roast.', 716, 230, 370, 25, 8);
+
+        ctx.fillStyle = '#e7d5ac';
+        ctx.font = '600 13px "Share Tech Mono", monospace';
+        const chips = [
+            `${s.behavior.impulse.done.length}/${s.behavior.impulse.total} impulse`,
+            `${s.behavior.trust.done.length}/${s.behavior.trust.total} trust`,
+            currentTrophyData ? `${currentTrophyData.counts.earned} trophies derived` : null,
+        ].filter(Boolean).join('  ·  ');
+        ctx.fillText(chips, 716, 502);
+
+        // Footer
+        ctx.fillStyle = '#28524e';
+        ctx.font = '700 12px "Share Tech Mono", monospace';
+        ctx.fillText('Fan-made local save analysis · not affiliated with AdHoc Studio · no save file included', 86, 575);
+
+        canvas.toBlob(blob => {
+            if (!blob) { showToast('PNG export failed. HR blames browser permissions.'); return; }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'dispatch-profile-card.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 0);
+            showToast('Profile card exported as PNG. No save file included.');
+        }, 'image/png');
+    }
+
     async function processCompareFile(file) {
         if (!file) return;
         if (!file.name.toLowerCase().endsWith('.sav')) {
@@ -2097,6 +2416,188 @@
         if (pool.length > 1 && idx === lastMemoIndex) idx = (idx + 1) % pool.length;
         lastMemoIndex = idx;
         showToast(pool[idx], 5200);
+    }
+
+    const UI_TEXT = {
+        en: {
+            title: 'Dispatch Save File Viewer & Choices Tracker — SDN Records Department',
+            subtitle: 'Save File Analyzer',
+            eyebrow: 'SDN RECORDS DEPARTMENT // PERSONNEL DIVISION',
+            tagline: 'CAREER MILESTONES · RELATIONSHIPS · TROPHY CASE · DIALOGUE CHOICES · EPISODES 1–8',
+            hrMemo: '&#x260E; HR memo',
+            titleCycle: '&#x21BB; Job title',
+            next: 'next &rarr;',
+            saveHint: 'Where are my save files?',
+            saveLocation: 'Save file location',
+            saveNote: 'Drop any SaveSlot0.sav–SaveSlot3.sav file. Files are parsed locally in your browser.',
+            permalink: 'Permalink',
+            copyLink: 'Copy link',
+            link: '&#x1F517; Link',
+            export: '&#x2913; Export',
+            md: '&#x2913; MD',
+            png: '&#x1F5BC; PNG',
+            print: '&#x2399; Print',
+            compare: '&#x21C4; Compare',
+            eject: '&#x23CF; Eject',
+            dept: 'SDN Records Department : Personnel Division',
+            paperTitle: 'PERSONNEL FILE',
+            labels: ['Mentor Score', 'Hero / Antihero', 'Sweet Exit', 'Terminations', 'New Hires', 'Interoffice Relationships'],
+            tabs: { 'career-milestones': 'Career Milestones', interpersonal: 'Interpersonal', 'profile-analysis': 'Profile Analysis', 'trophy-case': 'Trophy Case', 'dialogue-choices': 'Dialogue Choices', 'official-use-only': 'Official Use Only' },
+            searchChoices: 'Search choice, speaker, or context...',
+            allSpeakers: 'All speakers',
+            sortSave: 'Save order',
+            sortEpisode: 'Episode / scene',
+            sortRarest: 'Rarest first',
+            toggleContext: 'Show context',
+            toggleLine: 'Only with line',
+            toggleStills: 'Only specific stills',
+            toggleQte: 'Show QTE placeholders',
+            togglePlanner: 'Choice planner (all options)',
+            spoilerGuard: 'Spoiler guard:',
+            spoilerOff: 'Off',
+            spoilerUpTo: 'Up to EP',
+            sectionRecords: 'Career Records',
+            filterStats: 'Filter stats...',
+            clear: 'Clear',
+            sortStatName: 'Stat Name',
+            sortStatValue: 'Value',
+            statsFoot: 'Click any row to copy the raw stat. HR will deny everything.',
+            footer: 'This is a fan-made utility. I am in no way affiliated with AdHoc Studios.',
+            langButton: 'PT-BR',
+        },
+        'pt-BR': {
+            title: 'Visualizador de Save e Escolhas de Dispatch — SDN Records Department',
+            subtitle: 'Analisador de Save',
+            eyebrow: 'DEPARTAMENTO DE REGISTROS SDN // DIVISÃO DE PESSOAL',
+            tagline: 'CARREIRA · RELACIONAMENTOS · TROFÉUS · ESCOLHAS DE DIÁLOGO · EPISÓDIOS 1–8',
+            hrMemo: '&#x260E; Memorando RH',
+            titleCycle: '&#x21BB; Cargo',
+            next: 'próxima &rarr;',
+            saveHint: 'Onde ficam meus saves?',
+            saveLocation: 'Local do arquivo de save',
+            saveNote: 'Solte qualquer SaveSlot0.sav–SaveSlot3.sav. Os arquivos são lidos localmente no seu navegador.',
+            permalink: 'Link permanente',
+            copyLink: 'Copiar link',
+            link: '&#x1F517; Link',
+            export: '&#x2913; Exportar',
+            md: '&#x2913; MD',
+            png: '&#x1F5BC; PNG',
+            print: '&#x2399; Imprimir',
+            compare: '&#x21C4; Comparar',
+            eject: '&#x23CF; Ejetar',
+            dept: 'Departamento de Registros SDN : Divisão de Pessoal',
+            paperTitle: 'FICHA DE PESSOAL',
+            labels: ['Nota de Mentor', 'Herói / Anti-herói', 'Sweet Exit', 'Desligamentos', 'Novas Contratações', 'Relacionamentos Internos'],
+            tabs: { 'career-milestones': 'Carreira', interpersonal: 'Interpessoal', 'profile-analysis': 'Perfil', 'trophy-case': 'Troféus', 'dialogue-choices': 'Escolhas', 'official-use-only': 'Estatísticas' },
+            searchChoices: 'Buscar escolha, falante ou contexto...',
+            allSpeakers: 'Todos os falantes',
+            sortSave: 'Ordem do save',
+            sortEpisode: 'Episódio / cena',
+            sortRarest: 'Mais raras primeiro',
+            toggleContext: 'Mostrar contexto',
+            toggleLine: 'Só com fala anterior',
+            toggleStills: 'Só stills específicos',
+            toggleQte: 'Mostrar placeholders QTE',
+            togglePlanner: 'Planejador de escolhas (todas)',
+            spoilerGuard: 'Bloqueio de spoiler:',
+            spoilerOff: 'Desligado',
+            spoilerUpTo: 'Até EP',
+            sectionRecords: 'Registros de Carreira',
+            filterStats: 'Filtrar estatísticas...',
+            clear: 'Limpar',
+            sortStatName: 'Nome da estatística',
+            sortStatValue: 'Valor',
+            statsFoot: 'Clique em qualquer linha para copiar o stat bruto. O RH vai negar tudo.',
+            footer: 'Ferramenta feita por fã. Sem qualquer vínculo com a AdHoc Studios.',
+            langButton: 'EN',
+        },
+    };
+
+    function applyLanguage() {
+        const strings = UI_TEXT[uiLanguage] || UI_TEXT.en;
+        document.documentElement.lang = uiLanguage;
+        document.title = strings.title;
+        const setHtml = (selector, value) => {
+            const el = document.querySelector(selector);
+            if (el) el.innerHTML = value;
+        };
+        const setText = (selector, value) => {
+            const el = document.querySelector(selector);
+            if (el) el.textContent = value;
+        };
+        const setToggleLabel = (inputId, value) => {
+            const input = document.getElementById(inputId);
+            const label = input?.closest('label');
+            if (!label) return;
+            const textNode = [...label.childNodes].reverse().find(node => node.nodeType === Node.TEXT_NODE);
+            if (textNode) textNode.nodeValue = ` ${value}`;
+        };
+        setText('#dispatchSubtitle', strings.subtitle);
+        setText('.dispatch-eyebrow', strings.eyebrow);
+        setText('.dispatch-tagline', strings.tagline);
+        setHtml('#hrMemoBtn', strings.hrMemo);
+        setHtml('#titleCycleBtn', strings.titleCycle);
+        setText('#langToggleBtn', strings.langButton);
+        setHtml('.ticker-next', strings.next);
+        setText('#savepathHint', strings.saveHint);
+        setText('#savepathPopup .savepath-popup-label', strings.saveLocation);
+        setText('#savepathPopup .savepath-popup-note', strings.saveNote);
+        setText('#permalinkPopup .savepath-popup-label', strings.permalink);
+        setText('#copyPermalinkBtn', strings.copyLink);
+        setHtml('#linkBtn', strings.link);
+        setHtml('#exportBtn', strings.export);
+        setHtml('#exportMdBtn', strings.md);
+        setHtml('#exportPngBtn', strings.png);
+        setHtml('#printBtn', strings.print);
+        setHtml('#compareBtn', strings.compare);
+        setHtml('#ejectBtn', strings.eject);
+        setText('.paper-dept', strings.dept);
+        setText('.paper-title', strings.paperTitle);
+        document.querySelectorAll('.profile-fields .field-label').forEach((el, index) => {
+            if (strings.labels[index]) el.textContent = strings.labels[index];
+        });
+        document.querySelectorAll('.paper-tab').forEach(tab => {
+            const label = strings.tabs[tab.dataset.tab];
+            if (label) tab.textContent = label;
+        });
+        if (choiceSearch) choiceSearch.placeholder = strings.searchChoices;
+        const allSpeakersOption = choiceSpeakerFilter?.querySelector('option[value="all"]');
+        if (allSpeakersOption) allSpeakersOption.textContent = strings.allSpeakers;
+        const sortOptions = { chronological: strings.sortSave, episode: strings.sortEpisode, rarest: strings.sortRarest };
+        Object.entries(sortOptions).forEach(([value, label]) => {
+            const option = choiceSort?.querySelector(`option[value="${value}"]`);
+            if (option) option.textContent = label;
+        });
+        setToggleLabel('showContext', strings.toggleContext);
+        setToggleLabel('onlyContext', strings.toggleLine);
+        setToggleLabel('onlySpecificImage', strings.toggleStills);
+        setToggleLabel('showQte', strings.toggleQte);
+        setToggleLabel('plannerMode', strings.togglePlanner);
+        const spoilerLabel = spoilerGuard?.closest('label');
+        if (spoilerLabel) {
+            const firstText = [...spoilerLabel.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+            if (firstText) firstText.nodeValue = `${strings.spoilerGuard} `;
+        }
+        const spoilerOff = spoilerGuard?.querySelector('option[value="all"]');
+        if (spoilerOff) spoilerOff.textContent = strings.spoilerOff;
+        spoilerGuard?.querySelectorAll('option[value]:not([value="all"])').forEach(option => {
+            option.textContent = `${strings.spoilerUpTo} ${option.value}`;
+        });
+        setText('.paper-section-title', strings.sectionRecords);
+        if (searchInput) searchInput.placeholder = strings.filterStats;
+        setText('#clearStatsSearch', strings.clear);
+        const sortNameBtn = document.querySelector('.stats-sort-btn[data-sort="name"]');
+        if (sortNameBtn) sortNameBtn.innerHTML = `${escapeHtml(strings.sortStatName)} <span id="sortNameIcon">&#x2191;</span>`;
+        const sortValueBtn = document.querySelector('.stats-sort-btn[data-sort="value"]');
+        if (sortValueBtn) sortValueBtn.innerHTML = `${escapeHtml(strings.sortStatValue)} <span id="sortValueIcon"></span>`;
+        setText('.stats-footnote', strings.statsFoot);
+        setText('.page-footer > span', strings.footer);
+        if (allChoices.length || choicesList?.children.length) {
+            renderChoiceEpisodeFilters();
+            renderChoiceSpeakerFilter();
+            renderChoicesContextSummary();
+            renderChoicesList();
+        }
     }
 
     function initHeaderInteractions() {
@@ -2278,6 +2779,11 @@
         downloadMarkdown();
     });
 
+    exportPngBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        downloadProfileCardPng();
+    });
+
     printBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
         window.print();
@@ -2354,6 +2860,19 @@
         trophyFilter = btn.dataset.trophyFilter;
         renderTrophyCase();
     });
+
+    langToggleBtn?.addEventListener('click', () => {
+        uiLanguage = uiLanguage === 'en' ? 'pt-BR' : 'en';
+        try { localStorage.setItem('sdn-lang', uiLanguage); } catch {}
+        applyLanguage();
+        showToast(uiLanguage === 'pt-BR' ? 'Interface em português. Piadas do RH seguem no idioma original.' : 'Interface back to English.');
+    });
+    try {
+        if (localStorage.getItem('sdn-lang') === 'pt-BR') {
+            uiLanguage = 'pt-BR';
+            applyLanguage();
+        }
+    } catch {}
 
     initHeaderInteractions();
 
