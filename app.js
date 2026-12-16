@@ -1,6 +1,7 @@
     import { SavReader } from './gvas_parser/sav_reader.js';
     import { extractPlayerChoices, encodeChoiceIds, decodeChoiceIds } from './gvas_parser/choice_decoder.js';
     import { stats_to_hash_map } from './gvas_parser/permalink_map.js';
+    import { robertPersonality, HERO_ENDING_THRESHOLD, ANTIHERO_ENDING_THRESHOLD } from './gvas_parser/personality.js';
     import { player_journey } from './stats_catalog.js';
 
     const uploadZone     = document.getElementById('uploadZone');
@@ -362,17 +363,9 @@
             const el = document.getElementById(id);
             if (el) el.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
         };
-        const hero = numberOrNull(stats['NV_Robert Hero']);
-        const anti = numberOrNull(stats['NV_Robert Antihero']);
-        const total = (hero ?? 0) + (anti ?? 0);
-        const heroShare = total > 0 ? Math.round(((hero ?? 0) / total) * 100) : null;
-        const alignmentLabel = total === 0
-            ? 'No alignment points yet'
-            : heroShare >= 65
-                ? 'Heroic idealist'
-                : heroShare <= 35
-                    ? 'Ruthless antihero'
-                    : 'Pragmatic balanced';
+        const personality = robertPersonality(stats);
+        const { hero, antihero: anti, total, heroShare } = personality;
+        const alignmentLabel = personality.label;
         const mentor = numberOrNull(stats['NV_RobertMentorCounter']);
         const sweet = numberOrNull(stats['NV_SweetExitCounter']);
         const relationship = relationshipStatus(stats) ?? 'Unknown';
@@ -400,7 +393,7 @@
                 chipsEl.innerHTML = '';
             } else {
                 const chips = [
-                    { tab: 'profile-analysis', label: `⚖ ${alignmentLabel}` },
+                    { tab: 'profile-analysis', label: `⚖ ${alignmentLabel}`, title: personality.description },
                     { tab: 'profile-analysis', label: `Mentor ${mentor ?? '—'}/${MENTOR_HERO_THRESHOLD}` },
                     { tab: 'interpersonal', label: `♥ ${relationship}` },
                 ];
@@ -409,7 +402,7 @@
                 }
                 chips.push({ tab: 'dialogue-choices', label: `💬 ${narrativeChoices.length} choices` });
                 chipsEl.innerHTML = chips.map(chip =>
-                    `<button type="button" class="profile-chip" data-jump-tab="${chip.tab}"${chip.sort ? ` data-jump-sort="${chip.sort}"` : ''}>${escapeHtml(chip.label)}</button>`
+                    `<button type="button" class="profile-chip" data-jump-tab="${chip.tab}"${chip.sort ? ` data-jump-sort="${chip.sort}"` : ''}${chip.title ? ` title="${escapeHtml(chip.title)}"` : ''}>${escapeHtml(chip.label)}</button>`
                 ).join('');
             }
         }
@@ -430,14 +423,20 @@
             setWidth('pfSweetBar', 0);
             setText('pf-sweet-note', 'Threshold: 5');
         }
+        const heroAntiEl = document.getElementById('pf-hero-antihero');
+        if (heroAntiEl) {
+            heroAntiEl.title = `Ending gates: Hero >= ${HERO_ENDING_THRESHOLD}, Antihero >= ${ANTIHERO_ENDING_THRESHOLD}`;
+        }
         if (heroShare != null) {
             setWidth('pfHeroBar', heroShare);
             setWidth('pfAntiBar', 100 - heroShare);
-            setText('pf-alignment-note', `${alignmentLabel} · ${heroShare}% Hero`);
+            const heroText = hero == null ? '—' : `${hero}/${HERO_ENDING_THRESHOLD} ${personality.heroMet ? 'met' : 'short'}`;
+            const antiText = anti == null ? '—' : `${anti}/${ANTIHERO_ENDING_THRESHOLD} ${personality.antiheroMet ? 'met' : 'short'}`;
+            setText('pf-alignment-note', `${alignmentLabel} ending · Hero ${heroText} · Antihero ${antiText}`);
         } else {
             setWidth('pfHeroBar', 0);
             setWidth('pfAntiBar', 0);
-            setText('pf-alignment-note', 'No alignment data');
+            setText('pf-alignment-note', personality.description);
         }
 
         const cutSonar = numberOrNull(stats['BV_Cut Sonar']);
@@ -461,8 +460,8 @@
 
         const idAlias = document.getElementById('pfIdAlias');
         if (idAlias) idAlias.textContent = visiGood == null ? 'Mecha Man (retired-ish)' : visiGood ? 'Mecha Man / Mentor' : 'Mecha Man / Liability';
-        setText('pfIdClearance', `Clearance: ${total === 0 ? 'Pending' : heroShare >= 65 ? 'Hero-adjacent' : heroShare <= 35 ? 'Supervised' : 'Probationary'}`);
-        setText('pfIdAlignment', `Alignment: ${alignmentLabel}`);
+        setText('pfIdClearance', `Clearance: ${personality.key === 'true-hero' ? 'Hero-adjacent' : personality.key === 'antihero' ? 'Supervised' : personality.key === 'everyman' ? 'Probationary' : 'Pending'}`);
+        setText('pfIdAlignment', `Ending: ${alignmentLabel}`);
         const idCard = document.getElementById('profileIdCard');
         if (idCard) {
             idCard.classList.remove('is-flipped');
@@ -1174,15 +1173,10 @@
         const identityFlag = stats['BV_Told Team Robert'];
         const savedZ = stats['BV_Save ZTeamer'];
 
-        const totalAlignment = (hero ?? 0) + (anti ?? 0);
-        const heroShare = totalAlignment > 0 ? Math.round(((hero ?? 0) / totalAlignment) * 100) : null;
-        let alignmentLabel = 'Unknown';
-        if (hero != null || anti != null) {
-            if (totalAlignment === 0) alignmentLabel = 'No alignment points yet';
-            else if (heroShare >= 65) alignmentLabel = 'Heroic idealist';
-            else if (heroShare <= 35) alignmentLabel = 'Ruthless antihero';
-            else alignmentLabel = 'Pragmatic balanced';
-        }
+        const personality = robertPersonality(stats);
+        const alignmentLabel = personality.label;
+        const totalAlignment = personality.total;
+        const heroShare = personality.heroShare;
 
         const milestones = resolveJourneyItems(stats);
         const careerCount = milestones.filter(item => item.category === 'career').length;
@@ -1232,16 +1226,16 @@
         }
 
         const insights = [];
-        if (hero == null && anti == null) {
+        if (personality.key === 'unknown') {
             insights.push('Hero and Antihero scores were not found in this save.');
-        } else if (totalAlignment === 0) {
-            insights.push('No Hero or Antihero points recorded yet.');
-        } else if (heroShare >= 65) {
-            insights.push(`Hero-leaning run (${heroShare}% Hero): your record favors idealism and restraint.`);
-        } else if (heroShare <= 35) {
-            insights.push(`Antihero-leaning run (${100 - heroShare}% Antihero): your record favors hard calls over idealism.`);
         } else {
-            insights.push(`Balanced record (${heroShare}% Hero / ${100 - heroShare}% Antihero): your run mixes principle and pragmatism.`);
+            const detail = `Hero ${personality.hero ?? '—'}/${HERO_ENDING_THRESHOLD} · Antihero ${personality.antihero ?? '—'}/${ANTIHERO_ENDING_THRESHOLD}`;
+            const notes = {
+                'true-hero': `True Hero ending (${detail}): 20+ Hero points met the True Hero gate.`,
+                antihero: `Antihero ending (${detail}): 20+ Antihero points met the Antihero gate.`,
+                everyman: `Everyman ending (${detail}): both counters stayed under the 20-point gates.`,
+            };
+            insights.push(`${personality.description} ${notes[personality.key] ?? ''}`.trim());
         }
 
         if (mentor == null) {
@@ -1279,7 +1273,19 @@
         }
 
         return {
-            alignment: { label: alignmentLabel, hero, antihero: anti, total: totalAlignment, heroShare },
+            alignment: {
+                label: alignmentLabel,
+                key: personality.key,
+                description: personality.description,
+                hero,
+                antihero: anti,
+                total: totalAlignment,
+                heroShare,
+                heroMet: personality.heroMet,
+                antiheroMet: personality.antiheroMet,
+                thresholdHero: HERO_ENDING_THRESHOLD,
+                thresholdAntihero: ANTIHERO_ENDING_THRESHOLD,
+            },
             mentor: { score: mentor, threshold: MENTOR_HERO_THRESHOLD, meetsThreshold: mentor == null ? null : mentor >= MENTOR_HERO_THRESHOLD },
             sweetExit: { score: sweet, threshold: SWEET_EXIT_THRESHOLD, meetsThreshold: sweet == null ? null : sweet >= SWEET_EXIT_THRESHOLD },
             relationship,
@@ -1339,14 +1345,14 @@
         const lines = [];
         const hero = alignment.hero ?? 0;
         const anti = alignment.antihero ?? 0;
-        if (alignment.heroShare == null) {
-            lines.push('HR could not locate your alignment scores. We are choosing to interpret that as mysterious.');
-        } else if (alignment.heroShare <= 35) {
-            lines.push(`Hero ${hero}, Antihero ${anti}. The PR team has stopped returning your calls and started drafting apologies in advance.`);
-        } else if (alignment.heroShare >= 65) {
-            lines.push(`Hero ${hero}, Antihero ${anti}. You actually read the hero handbook. HR is suspicious, but charmed.`);
+        if (alignment.key === 'unknown' || alignment.heroShare == null) {
+            lines.push('HR could not locate your Hero/Antihero counters. We are choosing to interpret that as mysterious.');
+        } else if (alignment.key === 'true-hero') {
+            lines.push(`Hero ${hero}, Antihero ${anti}. True Hero ending. You actually read the handbook. HR is suspicious, but charmed.`);
+        } else if (alignment.key === 'antihero') {
+            lines.push(`Hero ${hero}, Antihero ${anti}. Antihero ending: didn't always take the moral high ground, but mostly meant well. HR has notes and a group chat.`);
         } else {
-            lines.push(`Hero ${hero}, Antihero ${anti}. You are exactly the kind of “balanced” that makes legal nervous.`);
+            lines.push(`Hero ${hero}, Antihero ${anti}. Everyman ending. You kept everyone guessing, including the ending screen.`);
         }
         if (mentor.score != null) {
             if (mentor.score >= mentor.threshold) {
@@ -1394,7 +1400,7 @@
         const s = lastProfileSummary;
         return [
             'SDN RECORDS DEPARTMENT — PERSONNEL FILE',
-            `Alignment: ${s.alignment.label} (Hero ${s.alignment.hero ?? '—'} / Antihero ${s.alignment.antihero ?? '—'})`,
+            `Robert ending: ${s.alignment.label} — ${s.alignment.description} (Hero ${s.alignment.hero ?? '—'}/${HERO_ENDING_THRESHOLD} · Antihero ${s.alignment.antihero ?? '—'}/${ANTIHERO_ENDING_THRESHOLD})`,
             `Mentor Score: ${s.mentor.score ?? '—'}/${s.mentor.threshold}`,
             `Sweet Exit: ${s.sweetExit.score ?? '—'}/${s.sweetExit.threshold}`,
             `Relationship: ${s.relationship ?? 'Unknown'}`,
@@ -1475,11 +1481,19 @@
         const clamp = (value, max) => Math.max(0, Math.min(max, Number(value) || 0));
         const mentor = clamp(stats['NV_RobertMentorCounter'], 60);
         const sweet = clamp(stats['NV_SweetExitCounter'], 15);
+        const hero = clamp(stats['NV_Robert Hero'], 40);
+        const anti = clamp(stats['NV_Robert Antihero'], 40);
         const checked = key => stats[key] === 1 ? ' checked' : '';
         return `<article class="analysis-card analysis-card--wide what-if-card" id="whatIfCard">
             <div class="analysis-kicker">What-if simulator</div>
-            <p class="analysis-copy">Nudge the flags behind the main thresholds to see how the route readout changes. Fan-made model; it does not simulate every branch in the game.</p>
+            <p class="analysis-copy">Nudge the counters behind the verified gates (Hero 20, Antihero 20, Mentor 40, Sweet Exit 5) to see how the ending readout changes. Fan-made model; it does not simulate every branch in the game.</p>
             <div class="what-if-grid">
+                <label class="what-if-range">Hero Counter <strong id="whatIfHeroVal">${hero}</strong>
+                    <input type="range" id="whatIfHero" min="0" max="40" step="1" value="${hero}">
+                </label>
+                <label class="what-if-range">Antihero Counter <strong id="whatIfAntiVal">${anti}</strong>
+                    <input type="range" id="whatIfAnti" min="0" max="40" step="1" value="${anti}">
+                </label>
                 <label class="what-if-range">Mentor Score <strong id="whatIfMentorVal">${mentor}</strong>
                     <input type="range" id="whatIfMentor" min="0" max="60" step="1" value="${mentor}">
                 </label>
@@ -1504,12 +1518,17 @@
         const result = document.getElementById('whatIfResult');
         if (!result) return;
         const sim = { ...allStats };
+        const hero = Number(document.getElementById('whatIfHero')?.value ?? 0);
+        const anti = Number(document.getElementById('whatIfAnti')?.value ?? 0);
         const mentor = Number(document.getElementById('whatIfMentor')?.value ?? 0);
         const sweet = Number(document.getElementById('whatIfSweet')?.value ?? 0);
-        const mentorVal = document.getElementById('whatIfMentorVal');
-        const sweetVal = document.getElementById('whatIfSweetVal');
-        if (mentorVal) mentorVal.textContent = mentor;
-        if (sweetVal) sweetVal.textContent = sweet;
+        const setVal = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+        setVal('whatIfHeroVal', hero);
+        setVal('whatIfAntiVal', anti);
+        setVal('whatIfMentorVal', mentor);
+        setVal('whatIfSweetVal', sweet);
+        sim['NV_Robert Hero'] = hero;
+        sim['NV_Robert Antihero'] = anti;
         sim['NV_RobertMentorCounter'] = mentor;
         sim['NV_SweetExitCounter'] = sweet;
         const flag = id => document.getElementById(id)?.checked ? 1 : 0;
@@ -1522,7 +1541,9 @@
         const visiGood = ((mentor >= MENTOR_HERO_THRESHOLD) || sim['BV_Visi_Good_Override'] === 1) && sim['BV_Visi_Bad_Override'] !== 1;
         const route = relationshipStatus(sim);
         const sweetAvailable = sweet >= SWEET_EXIT_THRESHOLD;
-        result.innerHTML = `<span class="analysis-summary-pill">Visi: ${visiGood ? 'Hero path' : 'Villain path'}</span>
+        const personality = robertPersonality(sim);
+        result.innerHTML = `<span class="analysis-summary-pill">Robert: ${escapeHtml(personality.label)} ending</span>
+            <span class="analysis-summary-pill">Visi: ${visiGood ? 'Hero path' : 'Villain path'}</span>
             <span class="analysis-summary-pill">Route: ${escapeHtml(route)}</span>
             <span class="analysis-summary-pill">Sweet Exit: ${sweetAvailable ? 'Available' : 'Locked'}</span>`;
     }
@@ -1531,6 +1552,8 @@
         const stats = allStats;
         const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
         const check = (id, key) => { const el = document.getElementById(id); if (el) el.checked = stats[key] === 1; };
+        set('whatIfHero', Math.max(0, Math.min(40, Number(stats['NV_Robert Hero']) || 0)));
+        set('whatIfAnti', Math.max(0, Math.min(40, Number(stats['NV_Robert Antihero']) || 0)));
         set('whatIfMentor', Math.max(0, Math.min(60, Number(stats['NV_RobertMentorCounter']) || 0)));
         set('whatIfSweet', Math.max(0, Math.min(15, Number(stats['NV_SweetExitCounter']) || 0)));
         check('whatIfGoodOverride', 'BV_Visi_Good_Override');
@@ -1551,8 +1574,6 @@
         currentVerdictIndex = 0;
         refreshTickerLines();
         const { alignment, mentor, sweetExit, relationship, romanceSignals, visiOutcome, behavior, teamLabels, categoryCounts, insights } = summary;
-        const heroPct = alignment.heroShare ?? 0;
-        const antiPct = alignment.heroShare == null ? 0 : 100 - heroPct;
 
         const episodeEntries = Object.entries(summary.choices.byEpisode).sort((a, b) => {
             const na = Number(a[0].replace(/\D/g, '')) || 0;
@@ -1578,14 +1599,12 @@
             </div>
             <div class="analysis-grid">
                 <article class="analysis-card">
-                    <div class="analysis-kicker">Alignment</div>
+                    <div class="analysis-kicker">Robert ending</div>
                     <div class="analysis-headline">${escapeHtml(alignment.label)}</div>
-                    <div class="analysis-meter analysis-meter--dual">
-                        <span class="analysis-meter-hero" style="width:${heroPct}%"></span>
-                        <span class="analysis-meter-anti" style="width:${antiPct}%"></span>
-                    </div>
-                    <div class="analysis-split"><span>Hero ${escapeHtml(String(alignment.hero ?? '—'))} · ${alignment.heroShare == null ? '—' : `${heroPct}%`}</span><span>Antihero ${escapeHtml(String(alignment.antihero ?? '—'))} · ${alignment.heroShare == null ? '—' : `${antiPct}%`}</span></div>
-                    <p class="analysis-copy">${alignment.heroShare == null ? 'Hero/Antihero counters not found in this save.' : `${alignment.total} total alignment points recorded.`}</p>
+                    <p class="analysis-copy">${escapeHtml(alignment.description)}</p>
+                    ${renderMeterRow('Hero counter', alignment.hero, HERO_ENDING_THRESHOLD, '20+ Hero points = True Hero ending')}
+                    ${renderMeterRow('Antihero counter', alignment.antihero, ANTIHERO_ENDING_THRESHOLD, '20+ Antihero points = Antihero ending')}
+                    <p class="analysis-copy">${alignment.key === 'unknown' ? 'Hero/Antihero counters not found in this save.' : `Gates: Hero ${HERO_ENDING_THRESHOLD}, Antihero ${ANTIHERO_ENDING_THRESHOLD}. Under 20 on both = Everyman. Hero share: ${alignment.heroShare ?? '—'}%.`}</p>
                 </article>
                 <article class="analysis-card">
                     <div class="analysis-kicker">Route gates</div>
@@ -1804,7 +1823,7 @@
             '# SDN Records Department — Personnel File',
             '',
             `- Source: ${fileNameEl.textContent || 'unknown'}`,
-            `- Alignment: ${s.alignment.label} (Hero ${s.alignment.hero ?? '—'} / Antihero ${s.alignment.antihero ?? '—'})`,
+            `- Robert ending: ${s.alignment.label} — ${s.alignment.description} (Hero ${s.alignment.hero ?? '—'}/${HERO_ENDING_THRESHOLD} · Antihero ${s.alignment.antihero ?? '—'}/${ANTIHERO_ENDING_THRESHOLD})`,
             `- Mentor Score: ${s.mentor.score ?? '—'}/${s.mentor.threshold}`,
             `- Sweet Exit: ${s.sweetExit.score ?? '—'}/${s.sweetExit.threshold}`,
             `- Relationship: ${s.relationship ?? 'Unknown'}`,
@@ -2136,7 +2155,7 @@
     });
     const profileAnalysisTab = document.getElementById('tab-profile-analysis');
     profileAnalysisTab?.addEventListener('input', (e) => {
-        if (e.target.closest('#whatIfMentor, #whatIfSweet')) updateWhatIf();
+        if (e.target.closest('#whatIfHero, #whatIfAnti, #whatIfMentor, #whatIfSweet')) updateWhatIf();
     });
     profileAnalysisTab?.addEventListener('change', (e) => {
         if (e.target.closest('.what-if-card input')) updateWhatIf();

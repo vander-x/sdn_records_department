@@ -1,4 +1,5 @@
 import { stats_to_hash_map } from '../gvas_parser/permalink_map.js';
+import { robertPersonality } from '../gvas_parser/personality.js';
 
 const reverseMap = Object.fromEntries(
     Object.entries(stats_to_hash_map).map(([full, short]) => [short, full])
@@ -43,8 +44,10 @@ function buildDescription(stats) {
 
     const hero = stats['NV_Robert Hero'];
     const anti = stats['NV_Robert Antihero'];
-    if (hero != null || anti != null)
-        parts.push(`Hero ${hero ?? '—'} / Antihero ${anti ?? '—'}`);
+    if (hero != null || anti != null) {
+        const personality = robertPersonality(stats);
+        parts.push(`${personality.label} ending (Hero ${hero ?? '—'} / Antihero ${anti ?? '—'})`);
+    }
 
     const mentor = stats['NV_RobertMentorCounter'];
     if (mentor != null) parts.push(`Mentored ${mentor}\u00d7`);
