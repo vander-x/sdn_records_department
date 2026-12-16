@@ -303,8 +303,8 @@
         statsFilterTimer = setTimeout(() => renderStats(searchInput.value), 80);
     });
 
-    function renderJourney(stats) {
-        function resolveCON(conKey, stats) {
+    function resolveJourneyItems(stats) {
+        function resolveCON(conKey) {
             for (const decisions of Object.values(player_journey)) {
                 const entry = decisions[conKey];
                 if (!entry) continue;
@@ -317,11 +317,11 @@
             return null;
         }
 
-        function resolveOutcome(outcome, stats) {
+        function resolveOutcome(outcome) {
             if (!outcome) return null;
             if (outcome.stat) {
                 const sv = outcome.stat.startsWith('CON_')
-                    ? resolveCON(outcome.stat, stats)
+                    ? resolveCON(outcome.stat)
                     : stats[outcome.stat];
                 if (sv == null) return null;
                 return outcome.values?.[sv] ?? null;
@@ -329,55 +329,66 @@
             return outcome;
         }
 
-        function buildHtml(filterCategory) {
-            let html = '<div class="journey-wrap">';
-            let anyItem = false;
-
-            for (const [episode, decisions] of Object.entries(player_journey)) {
-                const items = [];
-                for (const [statKey, outcomes] of Object.entries(decisions)) {
-                    let resolvedItems = [];
-                    if (statKey.startsWith('CON_')) {
-                        if (episode === 'Episode 8' && stats['BV_Save ZTeamer'] == null) continue;
-                        if (outcomes.type === 'relationship') {
-                            const status = relationshipStatus(stats);
-                            if (!status) continue;
-                            const statusOutcomes = outcomes[status];
-                            if (!statusOutcomes) continue;
-                            resolvedItems = Array.isArray(statusOutcomes) ? statusOutcomes : [statusOutcomes];
-                        } else {
-                            const secondaryVal = stats[outcomes.stat];
-                            if (secondaryVal == null) continue;
-                            const effectiveVal = secondaryVal >= outcomes.threshold ? 1 : 0;
-                            const r = outcomes[effectiveVal] ?? null;
-                            if (r) resolvedItems = [r];
-                        }
+        const items = [];
+        for (const [episode, decisions] of Object.entries(player_journey)) {
+            for (const [statKey, outcomes] of Object.entries(decisions)) {
+                let resolved = null;
+                if (statKey.startsWith('CON_')) {
+                    if (episode === 'Episode 8' && stats['BV_Save ZTeamer'] == null) continue;
+                    if (outcomes.type === 'relationship') {
+                        const status = relationshipStatus(stats);
+                        if (!status) continue;
+                        resolved = outcomes[status] ?? null;
                     } else {
-                        const val = stats[statKey];
-                        if (val == null) continue;
-                        if (statKey === 'BV_Leaned In' && (stats['NV_SweetExitCounter'] ?? 0) < 10) continue;
-                        const r = resolveOutcome(outcomes[val], stats);
-                        if (r) resolvedItems = [r];
+                        const secondaryVal = stats[outcomes.stat];
+                        if (secondaryVal == null) continue;
+                        resolved = outcomes[secondaryVal >= outcomes.threshold ? 1 : 0] ?? null;
                     }
-                    for (const resolved of resolvedItems) {
-                        if (resolved?.title && filterCategory.includes(resolved.category)) {
-                            const raw = resolved.image ?? '';
-                            const imgSrc = raw ? `assets/img/choices/${raw.split('/').pop()}` : '';
-                            items.push({ title: resolved.title, imgSrc });
-                        }
-                    }
+                } else {
+                    const val = stats[statKey];
+                    if (val == null) continue;
+                    if (statKey === 'BV_Leaned In' && (stats['NV_SweetExitCounter'] ?? 0) < 10) continue;
+                    resolved = resolveOutcome(outcomes[val]);
                 }
-                if (!items.length) continue;
-                anyItem = true;
-                html += `<div class="journey-episode-title">${episode}</div><ul class="journey-list">`;
-                html += items.map(({ title, imgSrc }) => {
-                    const img = imgSrc ? `<img class="journey-item-img" src="${imgSrc}" alt="" loading="lazy" decoding="async">` : '';
-                    return `<li class="journey-item">${img}<span class="journey-item-text">${escapeHtml(title)}</span></li>`;
-                }).join('');
-                html += `</ul>`;
+                const resolvedList = Array.isArray(resolved) ? resolved : [resolved];
+                for (const item of resolvedList) {
+                    if (!item?.title) continue;
+                    items.push({
+                        episode,
+                        statKey,
+                        title: item.title,
+                        category: item.category,
+                        image: item.image ?? '',
+                    });
+                }
+            }
+        }
+        return items;
+    }
+
+    function renderJourney(stats) {
+        const journeyItems = resolveJourneyItems(stats);
+
+        function buildHtml(categories) {
+            const filtered = journeyItems.filter(item => categories.includes(item.category));
+            let html = '<div class="journey-wrap">';
+            if (!filtered.length) return html + '<div class="journey-empty">No records found.</div></div>';
+
+            const byEpisode = new Map();
+            for (const item of filtered) {
+                if (!byEpisode.has(item.episode)) byEpisode.set(item.episode, []);
+                byEpisode.get(item.episode).push(item);
             }
 
-            if (!anyItem) html += '<div class="journey-empty">No records found.</div>';
+            for (const [episode, items] of byEpisode) {
+                html += `<div class="journey-episode-title">${escapeHtml(episode)}</div><ul class="journey-list">`;
+                html += items.map(({ title, image }) => {
+                    const file = image ? image.split('/').pop() : '';
+                    const img = file ? `<img class="journey-item-img" src="assets/img/choices/${escapeHtml(file)}" alt="" loading="lazy" decoding="async">` : '';
+                    return `<li class="journey-item">${img}<span class="journey-item-text">${escapeHtml(title)}</span></li>`;
+                }).join('');
+                html += '</ul>';
+            }
             html += '</div>';
             return html;
         }
@@ -462,6 +473,42 @@
         return Number.isFinite(n) ? n : null;
     }
 
+    const IMPULSE_CHECKS = [
+        { key: 'BV_Dropped Him', isDone: v => v === 1, label: 'Let the goon drop', against: 'Pulled the goon back up' },
+        { key: 'BV_Attack Reporter', isDone: v => v === 1, label: 'Assaulted Charles Kingsley', against: 'Handled the press conference with grace' },
+        { key: 'BV_Threw Water', isDone: v => v === 0, label: 'Set Flambae on fire', against: 'Extinguished Flambae' },
+        { key: 'BV_Glassed him', isDone: v => v === 1, label: 'Glassed the bar keep', against: 'Kept your cool at the bar' },
+        { key: 'BV_Robert Killed Shroud', isDone: v => v === 1, label: 'Killed Shroud', against: 'Did not kill Shroud' },
+    ];
+
+    const TRUST_CHECKS = [
+        { key: 'BV_Told Team Robert', isDone: v => v === 0, label: 'Revealed identity to Z-Team', against: 'Kept identity secret' },
+        { key: 'BV_Untie Invisigal', isDone: v => v === 1, label: 'Trusted Invisigal', against: "Didn't trust Invisigal" },
+        { key: 'BV_Save ZTeamer', isDone: v => v === 1, label: 'Welcomed the Z-Teamer back', against: 'Left the Z-Teamer to authorities' },
+        { key: 'BV_Blamed Visi', isDone: v => v === 0, label: 'Covered for Visi', against: 'Reported Invisigal' },
+        { key: 'BV_102 Fist Bump Royd', isDone: v => v === 1, label: 'Fist-bumped Royd', against: 'Left Royd hanging' },
+    ];
+
+    function evaluateChecks(stats, checks) {
+        const done = [];
+        const avoided = [];
+        let total = 0;
+        for (const check of checks) {
+            const value = numberOrNull(stats[check.key]);
+            if (value == null) continue;
+            total += 1;
+            if (check.isDone(value)) done.push({ key: check.key, label: check.label });
+            else avoided.push({ key: check.key, label: check.against });
+        }
+        return {
+            total,
+            done,
+            avoided,
+            ratio: total ? done.length / total : null,
+            percent: total ? Math.round((done.length / total) * 100) : null,
+        };
+    }
+
     function buildProfileSummary(stats, choices) {
         const hero = numberOrNull(stats['NV_Robert Hero']);
         const anti = numberOrNull(stats['NV_Robert Antihero']);
@@ -471,39 +518,70 @@
         const waterboy = stats['BV_Chose Waterboy'];
         const cutSonar = stats['BV_Cut Sonar'];
         const invisigalGone = stats["BV_She's gone"];
-        const revealed = stats['BV_Told Team Robert'];
+        const identityFlag = stats['BV_Told Team Robert'];
         const savedZ = stats['BV_Save ZTeamer'];
 
-        const total = (hero ?? 0) + (anti ?? 0);
-        const heroShare = total > 0 ? Math.round(((hero ?? 0) / total) * 100) : null;
+        const totalAlignment = (hero ?? 0) + (anti ?? 0);
+        const heroShare = totalAlignment > 0 ? Math.round(((hero ?? 0) / totalAlignment) * 100) : null;
         let alignmentLabel = 'Unknown';
         if (hero != null || anti != null) {
-            if (total === 0) alignmentLabel = 'No alignment points yet';
+            if (totalAlignment === 0) alignmentLabel = 'No alignment points yet';
             else if (heroShare >= 65) alignmentLabel = 'Heroic idealist';
             else if (heroShare <= 35) alignmentLabel = 'Ruthless antihero';
             else alignmentLabel = 'Pragmatic balanced';
         }
 
+        const milestones = resolveJourneyItems(stats);
+        const careerCount = milestones.filter(item => item.category === 'career').length;
+        const romanceSignals = milestones
+            .filter(item => item.category === 'romantic')
+            .map(item => ({ episode: item.episode, title: item.title }));
+        const visiOutcome = milestones.find(item => item.statKey === 'CON_VisiHero')?.title ?? null;
+
+        const impulseRaw = evaluateChecks(stats, IMPULSE_CHECKS);
+        let impulseLabel = 'Unknown';
+        if (impulseRaw.total) {
+            if (impulseRaw.ratio >= 0.8) impulseLabel = 'Highly impulsive';
+            else if (impulseRaw.ratio >= 0.6) impulseLabel = 'Reactive under pressure';
+            else if (impulseRaw.ratio >= 0.4) impulseLabel = 'Mixed under pressure';
+            else impulseLabel = 'Measured under pressure';
+        }
+        const impulse = { ...impulseRaw, label: impulseLabel };
+
+        const trustRaw = evaluateChecks(stats, TRUST_CHECKS);
+        let trustLabel = 'Unknown';
+        if (trustRaw.total) {
+            if (trustRaw.ratio >= 0.8) trustLabel = 'High-trust leader';
+            else if (trustRaw.ratio >= 0.6) trustLabel = 'Reliable ally';
+            else if (trustRaw.ratio >= 0.4) trustLabel = 'Pragmatic collaborator';
+            else trustLabel = 'Guarded operator';
+        }
+        const trust = { ...trustRaw, label: trustLabel };
+
+        const teamLabels = [];
+        if (waterboy != null) teamLabels.push(waterboy ? 'Hired Waterboy' : 'Hired Phenomaman');
+        if (cutSonar != null) teamLabels.push(cutSonar ? 'Cut Sonar' : 'Cut Coupé');
+        if (invisigalGone != null) teamLabels.push(invisigalGone ? 'Cut Invisigal' : 'Defended Invisigal');
+        if (identityFlag != null) teamLabels.push(identityFlag === 0 ? 'Revealed identity to Z-Team' : 'Kept identity secret');
+        if (savedZ != null) teamLabels.push(savedZ === 1 ? 'Welcomed Z-Teamer back' : 'Left Z-Teamer to authorities');
+
+        const allChoiceList = choices ?? [];
+        const narrativeChoices = allChoiceList.filter(choice =>
+            choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text)
+        );
+        const technicalChoices = allChoiceList.filter(choice =>
+            choice.text != null && CHOICE_PLACEHOLDERS.has(choice.text)
+        );
         const byEpisode = {};
-        for (const choice of choices ?? []) {
+        for (const choice of narrativeChoices) {
             const key = choice.episode ? `Episode ${choice.episode}` : 'Other';
             byEpisode[key] = (byEpisode[key] ?? 0) + 1;
         }
 
-        const tags = [];
-        if (waterboy != null) tags.push(waterboy ? 'New hire: Waterboy' : 'New hire: Phenomaman');
-        if (cutSonar != null) tags.push(cutSonar ? 'Cut Sonar' : 'Cut Coupé');
-        if (invisigalGone) tags.push('Invisigal cut');
-        if (revealed != null) tags.push(revealed ? 'Identity revealed' : 'Identity hidden');
-        if (savedZ != null) tags.push(savedZ ? 'Saved Z-Teamer' : 'Z-Teamer lost');
-        if (relationship) tags.push(`Route: ${relationship}`);
-        if (mentor != null && mentor >= 45) tags.push('Mentor 45+');
-        if (sweet != null && sweet >= 10) tags.push('Sweet Exit 10+');
-
         const insights = [];
         if (hero == null && anti == null) {
             insights.push('Hero and Antihero scores were not found in this save.');
-        } else if (total === 0) {
+        } else if (totalAlignment === 0) {
             insights.push('No Hero or Antihero points recorded yet.');
         } else if (heroShare >= 65) {
             insights.push(`Hero-leaning run (${heroShare}% Hero): your record favors idealism and restraint.`);
@@ -521,6 +599,7 @@
             const gap = 45 - mentor;
             insights.push(`Mentor Score ${mentor} is ${gap} point${gap === 1 ? '' : 's'} below the 45-point mark referenced by the Hero Visi hint.`);
         }
+        if (visiOutcome) insights.push(`Resolved Visi outcome from your flags: ${visiOutcome}.`);
 
         if (sweet == null) {
             insights.push('Sweet Exit counter is not present in this save.');
@@ -531,47 +610,85 @@
             insights.push(`Sweet Exit ${sweet} is ${gap} point${gap === 1 ? '' : 's'} short of the 10-point threshold for Visi's romance path.`);
         }
 
-        const choiceTotal = (choices ?? []).length;
-        const episodeCount = Object.keys(byEpisode).length;
-        if (choiceTotal > 0) {
-            insights.push(`${choiceTotal} dialogue choice${choiceTotal === 1 ? '' : 's'} recorded across ${episodeCount} episode group${episodeCount === 1 ? '' : 's'}.`);
+        if (relationship) insights.push(`Current relationship route: ${relationship}.`);
+        if (impulse.total) {
+            insights.push(`Impulse under pressure: ${impulse.done.length}/${impulse.total} tracked hot-headed calls (${impulseLabel.toLowerCase()}).`);
+        }
+        if (trust.total) {
+            insights.push(`Team trust: ${trust.done.length}/${trust.total} positive signals (${trustLabel.toLowerCase()}).`);
+        }
+        insights.push(`${careerCount} career milestone${careerCount === 1 ? '' : 's'} and ${romanceSignals.length} romantic milestone${romanceSignals.length === 1 ? '' : 's'} resolved from saved flags.`);
+        if (narrativeChoices.length > 0) {
+            const episodeCount = Object.keys(byEpisode).length;
+            insights.push(`${narrativeChoices.length} narrative dialogue choice${narrativeChoices.length === 1 ? '' : 's'} across ${episodeCount} episode group${episodeCount === 1 ? '' : 's'}${technicalChoices.length ? `; ${technicalChoices.length} QTE/technical entries hidden by default` : ''}.`);
         } else {
             insights.push('No dialogue choices are loaded in this view.');
         }
 
         return {
-            alignment: { label: alignmentLabel, hero, antihero: anti, heroShare },
+            alignment: { label: alignmentLabel, hero, antihero: anti, total: totalAlignment, heroShare },
             mentor: { score: mentor, threshold: 45, meetsThreshold: mentor == null ? null : mentor >= 45 },
             sweetExit: { score: sweet, threshold: 10, meetsThreshold: sweet == null ? null : sweet >= 10 },
             relationship,
+            romanceSignals,
+            visiOutcome,
+            behavior: { impulse, trust },
             team: {
                 newHire: waterboy == null ? null : (waterboy ? 'Waterboy' : 'Phenomaman'),
                 termination: cutSonar == null ? null : (cutSonar ? 'Sonar' : 'Coupé'),
                 invisigalGone: invisigalGone == null ? null : Boolean(invisigalGone),
-                revealedIdentity: revealed == null ? null : Boolean(revealed),
-                savedZTeamer: savedZ == null ? null : Boolean(savedZ),
+                revealedIdentity: identityFlag == null ? null : identityFlag === 0,
+                savedZTeamer: savedZ == null ? null : savedZ === 1,
             },
-            choices: { total: choiceTotal, byEpisode },
-            tags,
+            teamLabels,
+            categoryCounts: { career: careerCount, romantic: romanceSignals.length },
+            choices: {
+                total: allChoiceList.length,
+                narrative: narrativeChoices.length,
+                technical: technicalChoices.length,
+                byEpisode,
+            },
+            tags: [...teamLabels, ...(relationship ? [`Route: ${relationship}`] : [])],
             insights,
         };
     }
 
     function renderMeterRow(label, value, max, note) {
         const pct = value == null ? 0 : Math.max(0, Math.min(100, Math.round((value / max) * 100)));
+        const status = value == null
+            ? '<span class="analysis-status is-empty">No data</span>'
+            : value >= max
+                ? '<span class="analysis-status is-met">Threshold met</span>'
+                : `<span class="analysis-status is-short">${max - value} short</span>`;
         return `<div class="analysis-meter-row">
             <div class="analysis-meter-head"><span>${escapeHtml(label)}</span><strong>${value == null ? '—' : `${escapeHtml(String(value))} / ${max}`}</strong></div>
             <div class="analysis-meter"><span style="width:${pct}%"></span></div>
-            <div class="analysis-meter-note">${escapeHtml(note)}</div>
+            <div class="analysis-meter-note">${status} · ${escapeHtml(note)}</div>
         </div>`;
+    }
+
+    function renderBehaviorCard(kicker, metric, tone, description) {
+        const pct = metric.total ? Math.round((metric.ratio ?? 0) * 100) : 0;
+        const tags = metric.done.length
+            ? metric.done.map(item => `<span class="analysis-chip analysis-chip--${tone}">${escapeHtml(item.label)}</span>`).join('')
+            : '<span class="analysis-copy">No tracked flags for this category.</span>';
+        return `<article class="analysis-card">
+            <div class="analysis-kicker">${escapeHtml(kicker)}</div>
+            <div class="analysis-headline">${escapeHtml(metric.label)}</div>
+            <div class="analysis-meter analysis-meter--${tone}"><span style="width:${pct}%"></span></div>
+            <div class="analysis-split"><span>${metric.done.length} / ${metric.total} tracked</span><span>${escapeHtml(description)}</span></div>
+            <div class="analysis-chips">${tags}</div>
+        </article>`;
     }
 
     function renderProfileAnalysis(stats, choices) {
         const el = document.getElementById('tab-profile-analysis');
         if (!el) return;
         const summary = buildProfileSummary(stats, choices);
-        const { alignment, mentor, sweetExit, relationship, tags, insights } = summary;
+        const { alignment, mentor, sweetExit, relationship, romanceSignals, visiOutcome, behavior, teamLabels, categoryCounts, insights } = summary;
         const heroPct = alignment.heroShare ?? 0;
+        const antiPct = alignment.heroShare == null ? 0 : 100 - heroPct;
+
         const episodeEntries = Object.entries(summary.choices.byEpisode).sort((a, b) => {
             const na = Number(a[0].replace(/\D/g, '')) || 0;
             const nb = Number(b[0].replace(/\D/g, '')) || 0;
@@ -580,39 +697,57 @@
         const maxEpisode = Math.max(1, ...episodeEntries.map(([, count]) => count));
         const episodeHtml = episodeEntries.length
             ? episodeEntries.map(([label, count]) => `<div class="analysis-episode-row"><span>${escapeHtml(label)}</span><span class="analysis-episode-bar"><span style="width:${Math.round((count / maxEpisode) * 100)}%"></span></span><span>${count}</span></div>`).join('')
-            : '<div class="analysis-empty">No dialogue choices loaded in this view.</div>';
+            : '<div class="analysis-empty">No narrative dialogue choices loaded in this view.</div>';
+
+        const romanceHtml = romanceSignals.length
+            ? `<div class="analysis-signal-list">${romanceSignals.map(item => `<div class="analysis-signal"><span>${escapeHtml(item.title)}</span><span class="analysis-signal-ep">${escapeHtml(item.episode.replace('Episode ', 'EP'))}</span></div>`).join('')}</div>`
+            : '<div class="analysis-empty">No romantic milestone flags found in this save.</div>';
 
         el.innerHTML = `<div class="analysis-wrap">
-            <div class="analysis-note">Fan-made readout computed from your save flags${summary.choices.total ? ' and dialogue choices' : ''}. It describes this run; it is not an official ending predictor.</div>
+            <div class="analysis-note">Fan-made readout computed from your save flags${summary.choices.narrative ? ' and narrative dialogue choices' : ''}. It describes this run; it is not an official ending predictor.</div>
+            <div class="analysis-summary-strip">
+                <span class="analysis-summary-pill">${escapeHtml(alignment.label)}</span>
+                <span class="analysis-summary-pill">Mentor ${escapeHtml(String(mentor.score ?? '—'))}/45</span>
+                <span class="analysis-summary-pill">Sweet Exit ${escapeHtml(String(sweetExit.score ?? '—'))}/10</span>
+                <span class="analysis-summary-pill">${escapeHtml(relationship ?? 'No romance route')}</span>
+            </div>
             <div class="analysis-grid">
                 <article class="analysis-card">
                     <div class="analysis-kicker">Alignment</div>
                     <div class="analysis-headline">${escapeHtml(alignment.label)}</div>
-                    <div class="analysis-meter analysis-meter--split"><span style="width:${heroPct}%"></span></div>
-                    <div class="analysis-split"><span>Hero ${escapeHtml(String(alignment.hero ?? '—'))}</span><span>Antihero ${escapeHtml(String(alignment.antihero ?? '—'))}</span></div>
-                    <p class="analysis-copy">${alignment.heroShare == null ? 'Hero/Antihero counters not found in this save.' : `${alignment.heroShare}% of recorded alignment points are Hero.`}</p>
+                    <div class="analysis-meter analysis-meter--dual">
+                        <span class="analysis-meter-hero" style="width:${heroPct}%"></span>
+                        <span class="analysis-meter-anti" style="width:${antiPct}%"></span>
+                    </div>
+                    <div class="analysis-split"><span>Hero ${escapeHtml(String(alignment.hero ?? '—'))} · ${alignment.heroShare == null ? '—' : `${heroPct}%`}</span><span>Antihero ${escapeHtml(String(alignment.antihero ?? '—'))} · ${alignment.heroShare == null ? '—' : `${antiPct}%`}</span></div>
+                    <p class="analysis-copy">${alignment.heroShare == null ? 'Hero/Antihero counters not found in this save.' : `${alignment.total} total alignment points recorded.`}</p>
                 </article>
                 <article class="analysis-card">
-                    <div class="analysis-kicker">Mentor &amp; romance meters</div>
+                    <div class="analysis-kicker">Route gates</div>
                     ${renderMeterRow('Mentor Score', mentor.score, mentor.threshold, '45+ is referenced by the Hero Visi hint')}
                     ${renderMeterRow('Sweet Exit', sweetExit.score, sweetExit.threshold, '10+ is the Visi romance threshold')}
+                    ${visiOutcome ? `<div class="analysis-callout"><strong>Resolved Visi outcome:</strong> ${escapeHtml(visiOutcome)}</div>` : ''}
                 </article>
                 <article class="analysis-card">
-                    <div class="analysis-kicker">Interoffice relationship</div>
+                    <div class="analysis-kicker">Romance route</div>
                     <div class="analysis-headline">${escapeHtml(relationship ?? 'Unknown')}</div>
-                    <p class="analysis-copy">${relationship ? 'Derived from the save flags: Invisigal choice, Mandy kiss/back-out, Sweet Exit and Leaned In.' : 'Relationship flags were not found in this save.'}</p>
+                    ${romanceHtml}
                 </article>
                 <article class="analysis-card">
-                    <div class="analysis-kicker">Decision footprint</div>
-                    <div class="analysis-headline">${summary.choices.total} dialogue choice${summary.choices.total === 1 ? '' : 's'}</div>
-                    <div class="analysis-chips">${tags.length ? tags.map(tag => `<span class="analysis-chip">${escapeHtml(tag)}</span>`).join('') : '<span class="analysis-copy">No tracked flags found.</span>'}</div>
+                    <div class="analysis-kicker">Command &amp; team footprint</div>
+                    <div class="analysis-headline">${categoryCounts.career} career · ${categoryCounts.romantic} romantic</div>
+                    <div class="analysis-chips">${teamLabels.length ? teamLabels.map(tag => `<span class="analysis-chip">${escapeHtml(tag)}</span>`).join('') : '<span class="analysis-copy">No tracked team flags found.</span>'}</div>
+                    <p class="analysis-copy">${summary.choices.narrative} narrative dialogue choice${summary.choices.narrative === 1 ? '' : 's'}${summary.choices.technical ? ` · ${summary.choices.technical} QTE entries hidden` : ''}.</p>
                 </article>
+                ${renderBehaviorCard('Impulse under pressure', behavior.impulse, 'hot', 'hot-headed calls')}
+                ${renderBehaviorCard('Team trust', behavior.trust, 'trust', 'positive trust signals')}
                 <article class="analysis-card analysis-card--wide">
                     <div class="analysis-kicker">Profile readout</div>
                     <ul class="analysis-insights">${insights.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
                 </article>
                 <article class="analysis-card analysis-card--wide">
-                    <div class="analysis-kicker">Dialogue footprint by episode</div>
+                    <div class="analysis-kicker">Narrative dialogue choices by episode</div>
+                    <p class="analysis-copy">${summary.choices.narrative} narrative choice${summary.choices.narrative === 1 ? '' : 's'}${summary.choices.technical ? ` · ${summary.choices.technical} QTE/technical entries hidden by default` : ''}</p>
                     ${episodeHtml}
                 </article>
             </div>
