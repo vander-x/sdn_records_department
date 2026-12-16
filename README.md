@@ -43,6 +43,7 @@ python3 -m http.server 8000
 - **Save comparison** — Compare loads a second local SaveSlot file and shows changed stats plus choices unique to each run.
 - **What-if simulator** — in Profile Analysis, adjust Mentor Score, Sweet Exit, and route flags to test the verified game thresholds (Mentor >= 40, Sweet Exit >= 5) without editing your save.
 - **Richer dialogue cards** — node-accurate preceding lines, speaker labels, scene stills (responsive 640px/320px WebP), specific choice clips where available, and a static snapshot of global pick percentages with fallback when offline.
+- **Rarest picks & HR roasts** — a Profile Analysis card ranks your five rarest dialogue choices by global pick rate and adds dry HR commentary; Dialogue Choices also has a Rarest first sort.
 - **Installable / offline ready** — includes a web app manifest and service worker (network-first with cache fallback).
 - **Free and open source** — released under the MIT License; original upstream code by russiancatfood was published under the Unlicense, and the choice text catalog derived from `earlyboot/dispatch-playerstats` is MIT (see `THIRD_PARTY_NOTICES.md`).
 

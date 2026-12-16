@@ -862,6 +862,12 @@
                 String(a.node || '').localeCompare(String(b.node || '')) ||
                 String(a.text || '').localeCompare(String(b.text || ''))
             );
+        } else if (sortMode === 'rarest') {
+            ordered.sort((a, b) =>
+                (a.globalStats?.percent ?? 101) - (b.globalStats?.percent ?? 101) ||
+                (a.episode ?? 0) - (b.episode ?? 0) ||
+                String(a.node || '').localeCompare(String(b.node || ''))
+            );
         }
 
         const byEpisode = new Map();
@@ -870,7 +876,13 @@
             byEpisode.get(choice.episode).push(choice);
         }
 
-        const episodes = [...byEpisode.keys()].sort((a, b) => a - b);
+        const episodes = [...byEpisode.keys()].sort((a, b) => {
+            if (sortMode === 'rarest') {
+                const minPercent = ep => Math.min(...byEpisode.get(ep).map(c => c.globalStats?.percent ?? 101));
+                return minPercent(a) - minPercent(b) || (a ?? 0) - (b ?? 0);
+            }
+            return (a ?? 0) - (b ?? 0);
+        });
         let html = '<div class="journey-wrap">';
         for (const episode of episodes) {
             const items = byEpisode.get(episode);
@@ -1227,6 +1239,71 @@
         ].join('\n');
     }
 
+    function getRarestChoices(choices) {
+        return (choices ?? [])
+            .filter(choice => typeof choice.globalStats?.percent === 'number' && choice.text != null && !CHOICE_PLACEHOLDERS.has(choice.text))
+            .sort((a, b) =>
+                a.globalStats.percent - b.globalStats.percent ||
+                (a.episode ?? 0) - (b.episode ?? 0) ||
+                cleanChoiceText(a.text || '').localeCompare(cleanChoiceText(b.text || ''))
+            );
+    }
+
+    function buildRarityRoasts(choices) {
+        const withPercent = getRarestChoices(choices);
+        if (!withPercent.length) {
+            return ['Global pick rates are unavailable for this save. HR cannot judge you statistically. Yet.'];
+        }
+        const rarest = withPercent[0];
+        const avg = Math.round(withPercent.reduce((sum, c) => sum + c.globalStats.percent, 0) / withPercent.length);
+        const ultraRare = withPercent.filter(c => c.globalStats.percent <= 5).length;
+        const rare = withPercent.filter(c => c.globalStats.percent <= 10).length;
+        const lines = [
+            `Rarest call: “${cleanChoiceText(rarest.text)}” — only ${rarest.globalStats.percent}% of players went there.`,
+        ];
+        if (ultraRare > 0) {
+            lines.push(`You made ${ultraRare} pick${ultraRare === 1 ? '' : 's'} chosen by 5% or fewer of players. The focus group has asked for a restraining order.`);
+        } else if (rare > 0) {
+            lines.push(`${rare} of your picks sit at 10% or below. Contrarian, but with paperwork.`);
+        }
+        if (avg <= 10) {
+            lines.push(`Average pick rate: ${avg}%. You treat “popular” like a warning label.`);
+        } else if (avg >= 45) {
+            lines.push(`Average pick rate: ${avg}%. You are the voice of the people, which explains the committee meetings.`);
+        } else {
+            lines.push(`Average pick rate: ${avg}%. Balanced enough to survive a focus group; rare enough to worry HR.`);
+        }
+        return lines;
+    }
+
+    function renderRarestCard(choices) {
+        const ranked = getRarestChoices(choices);
+        if (!ranked.length) return '';
+        const rows = ranked.slice(0, 5).map((choice, index) => {
+            const meta = [
+                `EP ${choice.episode || '—'}`,
+                choice.speaker ? formatSpeaker(choice.speaker) : null,
+            ].filter(Boolean).join(' · ');
+            return `<li class="rarest-item">
+                <span class="rarest-rank">#${index + 1}</span>
+                <span class="rarest-main">
+                    <span class="rarest-choice">${escapeHtml(cleanChoiceText(choice.text))}</span>
+                    <span class="rarest-meta">${escapeHtml(meta)}</span>
+                </span>
+                <span class="rarest-pct">${choice.globalStats.percent}%</span>
+            </li>`;
+        }).join('');
+        const roasts = buildRarityRoasts(choices);
+        return `<article class="analysis-card analysis-card--wide rarest-card" id="rarestCard">
+            <div class="analysis-kicker">Rarest picks &amp; HR roasts</div>
+            <p class="analysis-copy">Lowest global pick rates among your recorded dialogue choices (static snapshot). Fewer players went here — HR took notes.</p>
+            <div class="rarest-grid">
+                <ol class="rarest-list">${rows}</ol>
+                <ul class="analysis-insights rarest-roasts">${roasts.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+            </div>
+        </article>`;
+    }
+
     function renderWhatIfCard(stats) {
         const clamp = (value, max) => Math.max(0, Math.min(max, Number(value) || 0));
         const mentor = clamp(stats['NV_RobertMentorCounter'], 60);
@@ -1374,6 +1451,7 @@
                     <div class="analysis-kicker">Profile readout</div>
                     <ul class="analysis-insights">${insights.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
                 </article>
+                ${renderRarestCard(choices)}
                 ${renderWhatIfCard(stats)}
                 <article class="analysis-card analysis-card--wide">
                     <div class="analysis-kicker">Narrative dialogue choices by episode</div>
