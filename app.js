@@ -70,6 +70,7 @@
     let toastTimer = null;
     let compareSave = null;
     let lightboxReturnFocus = null;
+    let profileStampIndex = 0;
 
     let milestoneEpisodeFilter = 'all';
     const milestoneCollapsedEpisodes = new Set();
@@ -331,6 +332,172 @@
             }
             imgs.forEach(img => relEl.appendChild(img));
             relEl.appendChild(document.createTextNode(status));
+        }
+
+        renderProfileOverview(stats);
+    }
+
+    const PROFILE_STAMPS = ['Confidential', 'Do Not Duplicate', 'HR Review', 'Subpoena Ready', 'Redacted-ish'];
+
+    function truncateText(value, max = 28) {
+        const text = cleanChoiceText(value || '');
+        return text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text;
+    }
+
+    function profileDossierNumber(stats) {
+        const keys = Object.keys(stats);
+        if (!keys.length) return '—';
+        let hash = 5381;
+        const source = keys.sort().map(key => `${key}:${stats[key]}`).join('|');
+        for (let i = 0; i < source.length; i++) hash = ((hash * 33) ^ source.charCodeAt(i)) >>> 0;
+        return `SDN-${String(hash % 100000).padStart(5, '0')}`;
+    }
+
+    function renderProfileOverview(stats) {
+        const setText = (id, text) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = text;
+        };
+        const setWidth = (id, pct) => {
+            const el = document.getElementById(id);
+            if (el) el.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+        };
+        const hero = numberOrNull(stats['NV_Robert Hero']);
+        const anti = numberOrNull(stats['NV_Robert Antihero']);
+        const total = (hero ?? 0) + (anti ?? 0);
+        const heroShare = total > 0 ? Math.round(((hero ?? 0) / total) * 100) : null;
+        const alignmentLabel = total === 0
+            ? 'No alignment points yet'
+            : heroShare >= 65
+                ? 'Heroic idealist'
+                : heroShare <= 35
+                    ? 'Ruthless antihero'
+                    : 'Pragmatic balanced';
+        const mentor = numberOrNull(stats['NV_RobertMentorCounter']);
+        const sweet = numberOrNull(stats['NV_SweetExitCounter']);
+        const relationship = relationshipStatus(stats) ?? 'Unknown';
+        const visiGood = visiGoodFinal(stats);
+        const visiLabel = visiGood == null ? 'Unknown' : visiGood ? 'Hero path' : 'Villain path';
+        const narrativeChoices = allChoices.filter(choice => choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text));
+        const rarest = getRarestChoices(allChoices)[0];
+
+        setText('pfDossierNo', profileDossierNumber(stats));
+
+        const stampBtn = document.getElementById('paperStampBtn');
+        if (stampBtn) stampBtn.textContent = PROFILE_STAMPS[profileStampIndex % PROFILE_STAMPS.length];
+
+        const flags = [];
+        if (relationship === 'Under HR Review') flags.push('OPEN HR REVIEW');
+        if (stats["BV_She's gone"] === 1) flags.push('INVISIGAL TERMINATED');
+        if (stats['BV_Robert Killed Shroud'] === 1) flags.push('USE OF FORCE');
+        if (stats['BV_Told Team Robert'] === 0) flags.push('IDENTITY REVEALED');
+        if (compareSave) flags.push('COMPARE LOADED');
+        setText('pfCaseFlags', Object.keys(stats).length ? (flags.length ? flags.join(' · ') : 'NO ACTIVE FLAGS (ALLEGEDLY)') : '—');
+
+        const chipsEl = document.getElementById('profileQuickChips');
+        if (chipsEl) {
+            if (!Object.keys(stats).length) {
+                chipsEl.innerHTML = '';
+            } else {
+                const chips = [
+                    { tab: 'profile-analysis', label: `⚖ ${alignmentLabel}` },
+                    { tab: 'profile-analysis', label: `Mentor ${mentor ?? '—'}/${MENTOR_HERO_THRESHOLD}` },
+                    { tab: 'interpersonal', label: `♥ ${relationship}` },
+                ];
+                if (rarest) {
+                    chips.push({ tab: 'dialogue-choices', sort: 'rarest', label: `☠ Rarest: ${truncateText(rarest.text)} (${rarest.globalStats.percent}%)` });
+                }
+                chips.push({ tab: 'dialogue-choices', label: `💬 ${narrativeChoices.length} choices` });
+                chipsEl.innerHTML = chips.map(chip =>
+                    `<button type="button" class="profile-chip" data-jump-tab="${chip.tab}"${chip.sort ? ` data-jump-sort="${chip.sort}"` : ''}>${escapeHtml(chip.label)}</button>`
+                ).join('');
+            }
+        }
+
+        // Stat tiles and narrative notes
+        if (mentor != null) {
+            setWidth('pfMentorBar', (mentor / 60) * 100);
+            const gap = MENTOR_HERO_THRESHOLD - mentor;
+            setText('pf-mentor-note', gap <= 0 ? `Threshold ${MENTOR_HERO_THRESHOLD} · met${gap < 0 ? ` (+${Math.abs(gap)})` : ''}` : `Threshold ${MENTOR_HERO_THRESHOLD} · ${gap} short`);
+        } else {
+            setWidth('pfMentorBar', 0);
+            setText('pf-mentor-note', 'Threshold: 40');
+        }
+        if (sweet != null) {
+            setWidth('pfSweetBar', (sweet / 15) * 100);
+            setText('pf-sweet-note', sweet >= SWEET_EXIT_THRESHOLD ? `Threshold ${SWEET_EXIT_THRESHOLD} · met` : `Threshold ${SWEET_EXIT_THRESHOLD} · ${SWEET_EXIT_THRESHOLD - sweet} short`);
+        } else {
+            setWidth('pfSweetBar', 0);
+            setText('pf-sweet-note', 'Threshold: 5');
+        }
+        if (heroShare != null) {
+            setWidth('pfHeroBar', heroShare);
+            setWidth('pfAntiBar', 100 - heroShare);
+            setText('pf-alignment-note', `${alignmentLabel} · ${heroShare}% Hero`);
+        } else {
+            setWidth('pfHeroBar', 0);
+            setWidth('pfAntiBar', 0);
+            setText('pf-alignment-note', 'No alignment data');
+        }
+
+        const cutSonar = numberOrNull(stats['BV_Cut Sonar']);
+        const invisigalGone = stats["BV_She's gone"] === 1;
+        setText('pf-termination-note', cutSonar == null && stats["BV_She's gone"] == null
+            ? '—'
+            : `Workforce reduced${invisigalGone ? ' · Invisigal included' : ''}. HR made a spreadsheet.`);
+        const waterboy = numberOrNull(stats['BV_Chose Waterboy']);
+        setText('pf-hire-note', waterboy == null
+            ? '—'
+            : (waterboy ? 'Hydration levels up. Paperwork unchanged.' : 'Ego-to-hero ratio under audit.'));
+
+        const relNotes = {
+            'Blonde Blazer (Mandy)': 'Mandy route active. HR has questions about the cape.',
+            'Invisigal (Courtney)': 'Courtney route active. Workplace proximity added to the risk log.',
+            'Under HR Review': 'Both routes flagged. HR opened two folders and a hotline.',
+            'None': 'No active romance route. Married to the paperwork.',
+            'Unknown': 'No relationship data.',
+        };
+        setText('pf-relationship-note', relNotes[relationship] ?? relNotes.Unknown);
+
+        const idAlias = document.getElementById('pfIdAlias');
+        if (idAlias) idAlias.textContent = visiGood == null ? 'Mecha Man (retired-ish)' : visiGood ? 'Mecha Man / Mentor' : 'Mecha Man / Liability';
+        setText('pfIdClearance', `Clearance: ${total === 0 ? 'Pending' : heroShare >= 65 ? 'Hero-adjacent' : heroShare <= 35 ? 'Supervised' : 'Probationary'}`);
+        setText('pfIdAlignment', `Alignment: ${alignmentLabel}`);
+        const idCard = document.getElementById('profileIdCard');
+        if (idCard) {
+            idCard.classList.remove('is-flipped');
+            idCard.setAttribute('aria-pressed', 'false');
+        }
+    }
+
+    function cycleProfileStamp() {
+        profileStampIndex = (profileStampIndex + 1) % PROFILE_STAMPS.length;
+        const stampBtn = document.getElementById('paperStampBtn');
+        if (stampBtn) {
+            stampBtn.textContent = PROFILE_STAMPS[profileStampIndex];
+            stampBtn.classList.remove('is-stamped');
+            void stampBtn.offsetWidth;
+            stampBtn.classList.add('is-stamped');
+        }
+        showToast(`File stamped: ${PROFILE_STAMPS[profileStampIndex]}. Legally binding-ish.`, 1800);
+    }
+
+    function jumpToProfileTab(tabName, sortMode) {
+        const tab = document.querySelector(`.paper-tab[data-tab="${tabName}"]`);
+        if (tab && typeof activateTab === 'function') {
+            activateTab(tab);
+            tab.focus({ preventScroll: true });
+        }
+        if (sortMode && choiceSort) {
+            choiceSort.value = sortMode;
+            renderChoicesList();
+        }
+        const target = tabName === 'profile-analysis' && sortMode
+            ? document.getElementById('whatIfCard')
+            : document.querySelector('.paper-records');
+        if (target) {
+            const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+            target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
         }
     }
 
@@ -1309,7 +1476,7 @@
         const mentor = clamp(stats['NV_RobertMentorCounter'], 60);
         const sweet = clamp(stats['NV_SweetExitCounter'], 15);
         const checked = key => stats[key] === 1 ? ' checked' : '';
-        return `<article class="analysis-card analysis-card--wide what-if-card">
+        return `<article class="analysis-card analysis-card--wide what-if-card" id="whatIfCard">
             <div class="analysis-kicker">What-if simulator</div>
             <p class="analysis-copy">Nudge the flags behind the main thresholds to see how the route readout changes. Fan-made model; it does not simulate every branch in the game.</p>
             <div class="what-if-grid">
@@ -1888,6 +2055,24 @@
         }
         if (e.target.closest('#compareCloseBtn')) {
             closeComparePanel();
+            return;
+        }
+        if (e.target.closest('#paperStampBtn')) {
+            cycleProfileStamp();
+            return;
+        }
+        if (e.target.closest('#profileIdCard')) {
+            const idCard = document.getElementById('profileIdCard');
+            if (idCard) {
+                const flipped = idCard.classList.toggle('is-flipped');
+                idCard.setAttribute('aria-pressed', String(flipped));
+                idCard.querySelector('.profile-id-back')?.setAttribute('aria-hidden', String(!flipped));
+            }
+            return;
+        }
+        const jumpBtn = e.target.closest('[data-jump-tab]');
+        if (jumpBtn) {
+            jumpToProfileTab(jumpBtn.dataset.jumpTab, jumpBtn.dataset.jumpSort);
             return;
         }
         const item = e.target.closest('.journey-item--clickable, .choice-scene-thumb');

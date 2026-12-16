@@ -212,50 +212,76 @@
 
                 <!-- Header -->
                 <div class="paper-header">
-                    <div>
+                    <div class="paper-header-main">
                         <div class="paper-dept">SDN Records Department : Personnel Division</div>
                         <div class="paper-title">PERSONNEL FILE</div>
                         <div class="paper-meta-row">
-                            FILE: <span id="fileName">—</span>&ensp;&middot;&ensp;SIZE: <span id="fileSize">—</span>
+                            FILE: <span id="fileName">—</span>&ensp;&middot;&ensp;SIZE: <span id="fileSize">—</span>&ensp;&middot;&ensp;DOSSIER: <span id="pfDossierNo">—</span>
                         </div>
+                        <div class="profile-quick-chips" id="profileQuickChips" aria-label="Quick profile links"></div>
                     </div>
-                    <div class="paper-stamp">Confidential</div>
+                    <div class="paper-header-side">
+                        <button type="button" class="paper-stamp" id="paperStampBtn" title="Click to stamp the file again">Confidential</button>
+                        <div class="paper-case-flags">CASE FLAGS: <span id="pfCaseFlags">—</span></div>
+                    </div>
                 </div>
 
                 <!-- Profile -->
                 <div class="profile-row">
                     <div class="profile-photo-col">
-                        <img src="assets/img/rob.webp" class="profile-photo" alt="Robert" decoding="async">
+                        <button type="button" class="profile-id-card" id="profileIdCard" aria-pressed="false" title="Click to flip the employee ID">
+                            <span class="profile-id-face profile-id-front">
+                                <img src="assets/img/rob.webp" class="profile-photo" alt="Robert" decoding="async">
+                                <span class="profile-id-active">ACTIVE</span>
+                            </span>
+                            <span class="profile-id-face profile-id-back" aria-hidden="true">
+                                <span class="profile-id-back-kicker">SDN PERSONNEL</span>
+                                <strong id="pfIdAlias">Mecha Man</strong>
+                                <span id="pfIdClearance">Clearance: Probationary</span>
+                                <span id="pfIdAlignment">Alignment: Pending</span>
+                                <span class="profile-id-flip-hint">click to flip</span>
+                            </span>
+                        </button>
                         <div class="profile-caption">R. Robertson III</div>
+                        <div class="profile-id-hint">Click ID to flip</div>
                     </div>
                     <div class="profile-fields">
                         <div class="field-top-row">
                             <div class="field-cell">
                                 <div class="field-label">Mentor Score</div>
                                 <div class="field-value" id="pf-mentor-count" title="Game condition: Mentor Score 40+ enables the Hero Visi outcome (Cond_Visi_Good_Calculation)">—</div>
+                                <div class="field-meter"><span id="pfMentorBar"></span></div>
+                                <div class="field-note" id="pf-mentor-note">Threshold: 40</div>
                             </div>
                             <div class="field-cell">
                                 <div class="field-label">Hero / Antihero</div>
                                 <div class="field-value" id="pf-hero-antihero">—</div>
+                                <div class="field-meter field-meter--dual"><span class="field-meter-hero" id="pfHeroBar"></span><span class="field-meter-anti" id="pfAntiBar"></span></div>
+                                <div class="field-note" id="pf-alignment-note">No alignment data</div>
                             </div>
                             <div class="field-cell">
                                 <div class="field-label">Sweet Exit</div>
                                 <div class="field-value" id="pf-sweet-exit" title="Game condition: Sweet Exit counter 5+ enables the Sweet Exit check (Cond_Sweet_Exit_Available)">—</div>
+                                <div class="field-meter"><span id="pfSweetBar"></span></div>
+                                <div class="field-note" id="pf-sweet-note">Threshold: 5</div>
                             </div>
                         </div>
                         <div class="field-row">
                             <div class="field-label">Terminations</div>
                             <div class="field-value" id="pf-cut-sonar">—</div>
+                            <div class="field-note" id="pf-termination-note">—</div>
                         </div>
                         <div class="field-row">
                             <div class="field-label">New Hires</div>
                             <div class="field-value" id="pf-waterboy">—</div>
+                            <div class="field-note" id="pf-hire-note">—</div>
                         </div>
                         <div class="field-section">
                             <div class="field-label">Interoffice Relationships</div>
                         </div>
                         <div class="field-row field-row--full">
                             <div class="field-value" id="pf-relationship">—</div>
+                            <div class="field-note" id="pf-relationship-note">—</div>
                         </div>
                     </div>
                 </div>
