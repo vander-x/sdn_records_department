@@ -34,6 +34,17 @@
     const lightboxEpisode = document.getElementById('lightboxEpisode');
     const lightboxClose  = document.getElementById('lightboxClose');
     const toast          = document.getElementById('toast');
+    const dispatchTitle  = document.getElementById('dispatchTitle');
+    const dispatchSubtitle = document.getElementById('dispatchSubtitle');
+    const dispatchBadge  = document.getElementById('dispatchBadge');
+    const hrMemoBtn      = document.getElementById('hrMemoBtn');
+    const titleCycleBtn  = document.getElementById('titleCycleBtn');
+    const dispatchTicker = document.getElementById('dispatchTicker');
+    const tickerText     = document.getElementById('tickerText');
+    const statsFilterRow = document.getElementById('statsFilterRow');
+    const clearStatsSearch = document.getElementById('clearStatsSearch');
+    const sortNameIcon   = document.getElementById('sortNameIcon');
+    const sortValueIcon  = document.getElementById('sortValueIcon');
 
     const profileVars = {
         'NV_RobertMentorCounter': 'pf-mentor-count',
@@ -46,6 +57,38 @@
     let currentVerdictIndex = 0;
     let lastProfileSummary = null;
     let toastTimer = null;
+
+    let milestoneEpisodeFilter = 'all';
+    const milestoneCollapsedEpisodes = new Set();
+    let currentJourneyItems = [];
+
+    let statsQueryFilter = '';
+    let statsTypeFilter = 'all';
+    let statsSortKey = 'name';
+    let statsSortDir = 1;
+
+    const JOB_TITLE_VARIANTS = [
+        'Save File Analyzer',
+        'HR’s Least Favorite Spreadsheet',
+        'Definitely Not Blackmail',
+        'Personnel File: Redacted-ish',
+        'Charlie Work With Capes',
+    ];
+    let titleVariantIndex = 0;
+
+    const BASE_TICKER_LINES = [
+        'SDN WIRE: Coffee supplies at 3%; heroes still being dispatched anyway.',
+        'SDN WIRE: HR reminds staff that “I was just following orders” is not a legal defense.',
+        'SDN WIRE: Blonde Blazer’s cape has its own insurance policy. Mandy does not.',
+        'SDN WIRE: Invisigal was seen near the vending machine. Nothing was stolen. Yet.',
+        'SDN WIRE: The Z-Team would like to remind everyone that they were not consulted.',
+        'SDN WIRE: Reminder — the “open door policy” does not apply to the broom closet.',
+        'SDN WIRE: Local dispatcher claims “it’s not a hero complex if it’s accurate.”',
+    ];
+    let tickerLines = [...BASE_TICKER_LINES];
+    let tickerIndex = 0;
+    let tickerTimer = null;
+    let lastMemoIndex = -1;
 
     // Verified from game assets:
     // Cond_Visi_Good_Calculation: Var_RobertMentorCounter >= 40.0
@@ -181,7 +224,7 @@
             allStats = stats;
             allChoices = choices;
             renderProfile(stats);
-            renderStats('');
+            resetStatsView();
             renderJourney(stats);
             renderChoices(choices);
             renderProfileAnalysis(stats, choices);
@@ -285,44 +328,151 @@
         return (calculation || goodOverride) && !badOverride;
     }
 
-    function relationshipStatus(stats) {
+    function romanceRouteDetails(stats) {
         const hasRomanceData = [
             'BV_Chose Invisigal', 'BV_104 Kissed Blazer', 'BV_BackedOutBlazer',
             'NV_SweetExitCounter', 'BV_Leaned In',
         ].some(key => key in stats);
-        if (!hasRomanceData) return null;
+        if (!hasRomanceData) {
+            return { status: null, blazerRoute: false, visiRoute: false, sweet: null, leanedIn: false, visiGood: null };
+        }
 
         const choseInvisigal = numberOrNull(stats['BV_Chose Invisigal']);
         const kissedMandy = numberOrNull(stats['BV_104 Kissed Blazer']);
         const backedOut = numberOrNull(stats['BV_BackedOutBlazer']);
         const leanedIn = numberOrNull(stats['BV_Leaned In']) === 1;
         const visiGood = visiGoodFinal(stats);
+        const sweet = numberOrNull(stats['NV_SweetExitCounter']);
 
         const datedMandyNotBackedOut = choseInvisigal === 0 && backedOut === 0;
         const blazerRoute = kissedMandy === 1 || datedMandyNotBackedOut;
         const visiRoute = leanedIn && visiGood === true;
 
-        if (blazerRoute && visiRoute) return 'Under HR Review';
-        if (visiRoute) return 'Invisigal (Courtney)';
-        if (blazerRoute) return 'Blonde Blazer (Mandy)';
-        return 'None';
+        let status = 'None';
+        if (blazerRoute && visiRoute) status = 'Under HR Review';
+        else if (visiRoute) status = 'Invisigal (Courtney)';
+        else if (blazerRoute) status = 'Blonde Blazer (Mandy)';
+
+        return { status, blazerRoute, visiRoute, sweet, leanedIn, visiGood };
     }
 
-    function renderStats(filter) {
-        const lower = filter.toLowerCase();
-        const entries = Object.entries(allStats).filter(([name]) =>
-            name.toLowerCase().includes(lower)
-        );
+    function relationshipStatus(stats) {
+        return romanceRouteDetails(stats).status;
+    }
+
+    const STAT_FILTERS = [
+        { id: 'all', label: 'All' },
+        { id: 'flags', label: 'Flags' },
+        { id: 'numbers', label: 'Numbers' },
+        { id: 'positive', label: 'Non-zero' },
+    ];
+
+    function renderStatsFilterChips() {
+        if (!statsFilterRow) return;
+        statsFilterRow.innerHTML = STAT_FILTERS.map(filter => {
+            const active = statsTypeFilter === filter.id;
+            return `<button type="button" class="choice-episode-btn${active ? ' active' : ''}" data-stat-filter="${filter.id}" aria-pressed="${active}">${filter.label}</button>`;
+        }).join('');
+    }
+
+    function renderStats() {
+        const lower = statsQueryFilter.trim().toLowerCase();
+        const entries = Object.entries(allStats).filter(([name, value]) => {
+            if (lower && !name.toLowerCase().includes(lower) && !sanitizeName(name).toLowerCase().includes(lower)) return false;
+            if (statsTypeFilter === 'flags' && !name.startsWith('BV_')) return false;
+            if (statsTypeFilter === 'numbers' && !name.startsWith('NV_')) return false;
+            if (statsTypeFilter === 'positive' && !(Number(value) > 0)) return false;
+            return true;
+        });
+
+        entries.sort((a, b) => {
+            if (statsSortKey === 'value') {
+                const diff = Number(a[1]) - Number(b[1]);
+                return (diff || sanitizeName(a[0]).localeCompare(sanitizeName(b[0]))) * statsSortDir;
+            }
+            return sanitizeName(a[0]).localeCompare(sanitizeName(b[0])) * statsSortDir;
+        });
+
         varCount.textContent = entries.length;
+        if (sortNameIcon) sortNameIcon.textContent = statsSortKey === 'name' ? (statsSortDir === 1 ? '↑' : '↓') : '';
+        if (sortValueIcon) sortValueIcon.textContent = statsSortKey === 'value' ? (statsSortDir === 1 ? '↑' : '↓') : '';
+
+        if (!entries.length) {
+            variablesTable.innerHTML = '<tr><td colspan="2" class="stats-empty">No records found. The shredder must have gotten to it.</td></tr>';
+            return;
+        }
+
         variablesTable.innerHTML = entries
-            .map(([name, value]) => `<tr><td title="${escapeHtml(name)}">${escapeHtml(sanitizeName(name))}</td><td>${escapeHtml(String(value))}</td></tr>`)
+            .map(([name, value]) => {
+                const isFlag = name.startsWith('BV_');
+                return `<tr class="stat-row" tabindex="0" role="button" title="Click to copy ${escapeHtml(name)}" data-stat="${escapeHtml(name)}" data-value="${escapeHtml(String(value))}">
+                    <td><span class="stat-type-badge ${isFlag ? 'is-flag' : 'is-num'}">${isFlag ? 'FLAG' : 'NUM'}</span>${escapeHtml(sanitizeName(name))}</td>
+                    <td>${escapeHtml(String(value))}</td>
+                </tr>`;
+            })
             .join('');
+    }
+
+    function resetStatsView() {
+        statsQueryFilter = '';
+        statsTypeFilter = 'all';
+        statsSortKey = 'name';
+        statsSortDir = 1;
+        if (searchInput) searchInput.value = '';
+        renderStatsFilterChips();
+        renderStats();
     }
 
     let statsFilterTimer;
     searchInput.addEventListener('input', () => {
         clearTimeout(statsFilterTimer);
-        statsFilterTimer = setTimeout(() => renderStats(searchInput.value), 80);
+        statsFilterTimer = setTimeout(() => {
+            statsQueryFilter = searchInput.value;
+            renderStats();
+        }, 80);
+    });
+
+    statsFilterRow?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-stat-filter]');
+        if (!btn) return;
+        statsTypeFilter = btn.dataset.statFilter;
+        renderStatsFilterChips();
+        renderStats();
+    });
+
+    clearStatsSearch?.addEventListener('click', () => {
+        statsQueryFilter = '';
+        if (searchInput) searchInput.value = '';
+        renderStats();
+    });
+
+    document.querySelectorAll('.stats-sort-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.sort;
+            if (statsSortKey === key) statsSortDir *= -1;
+            else {
+                statsSortKey = key;
+                statsSortDir = key === 'name' ? 1 : -1;
+            }
+            renderStats();
+        });
+    });
+
+    async function copyStatRow(row) {
+        const ok = await copyText(`${row.dataset.stat} = ${row.dataset.value}`);
+        showToast(ok ? `Copied “${sanitizeName(row.dataset.stat)}”. HR will deny everything.` : 'Clipboard blocked. Copy it manually, like it is 2009.');
+    }
+
+    variablesTable?.addEventListener('click', (e) => {
+        const row = e.target.closest('.stat-row');
+        if (row) copyStatRow(row);
+    });
+
+    variablesTable?.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('stat-row')) {
+            e.preventDefault();
+            copyStatRow(e.target);
+        }
     });
 
     function resolveJourneyItems(stats) {
@@ -395,46 +545,166 @@
         return items;
     }
 
+    const EPISODE_QUIPS = {
+        'Episode 1': 'The goon has filed a complaint.',
+        'Episode 2': 'Royd’s fist bump remains legally binding.',
+        'Episode 3': 'HR denies everything.',
+        'Episode 4': 'Dinner was a business expense, allegedly.',
+        'Episode 5': 'Secrets revealed. Snacks provided.',
+        'Episode 6': 'The shift nobody remembers in the paperwork.',
+        'Episode 7': 'Someone get the mop and the lawyer.',
+        'Episode 8': 'The finale, and a lot of paperwork.',
+    };
+
+    function episodeNumber(label) {
+        return Number(String(label).replace(/\D/g, '')) || 0;
+    }
+
+    function milestoneItemMarkup(item, episode) {
+        const file = item.image ? item.image.split('/').pop() : '';
+        const imgSrc = file ? `assets/img/choices/${escapeHtml(file)}` : '';
+        const img = file ? `<img class="journey-item-img" src="${imgSrc}" alt="" loading="lazy" decoding="async">` : '';
+        const attrs = imgSrc
+            ? ` data-image="${imgSrc}" data-title="${escapeHtml(item.title)}" data-episode="${escapeHtml(episode)}" tabindex="0" role="button" aria-label="Enlarge evidence: ${escapeHtml(item.title)}"`
+            : '';
+        return `<li class="journey-item${imgSrc ? ' journey-item--clickable' : ''}"${attrs}>${img}<span class="journey-item-text">${escapeHtml(item.title)}</span></li>`;
+    }
+
     function renderJourney(stats) {
-        const journeyItems = resolveJourneyItems(stats);
+        currentJourneyItems = resolveJourneyItems(stats);
+        milestoneCollapsedEpisodes.clear();
+        if (milestoneEpisodeFilter !== 'all' && !currentJourneyItems.some(item => item.episode === milestoneEpisodeFilter)) {
+            milestoneEpisodeFilter = 'all';
+        }
+        renderCareerTab();
+        renderInterpersonalTab();
+    }
 
-        function buildHtml(categories) {
-            const filtered = journeyItems.filter(item => categories.includes(item.category));
-            let html = '<div class="journey-wrap">';
-            if (!filtered.length) return html + '<div class="journey-empty">No records found. Someone in filing is getting fired.</div></div>';
-            if (filtered.some(item => item.image)) {
-                html += '<div class="journey-hint">Click a milestone to enlarge the evidence photo. HR loves evidence.</div>';
-            }
+    function renderCareerTab() {
+        const el = document.getElementById('tab-career-milestones');
+        if (!el) return;
+        const items = currentJourneyItems;
+        const careerCount = items.filter(item => item.category === 'career').length;
+        const romanticCount = items.filter(item => item.category === 'romantic').length;
+        const episodes = [...new Set(items.map(item => item.episode))]
+            .sort((a, b) => episodeNumber(a) - episodeNumber(b));
 
-            const byEpisode = new Map();
-            for (const item of filtered) {
-                if (!byEpisode.has(item.episode)) byEpisode.set(item.episode, []);
-                byEpisode.get(item.episode).push(item);
-            }
+        let html = '<div class="journey-wrap">';
+        html += `<div class="journey-toolbar">
+            <div class="journey-summary">
+                <span class="journey-summary-pill">${careerCount} career</span>
+                <span class="journey-summary-pill">${romanticCount} romantic</span>
+                <span class="journey-summary-quip">${items.length ? 'Filing complete. HR has opinions.' : 'No milestones found. Suspicious.'}</span>
+            </div>
+            <div class="journey-filter-row" role="group" aria-label="Filter milestones by episode">
+                <button type="button" class="choice-episode-btn${milestoneEpisodeFilter === 'all' ? ' active' : ''}" data-milestone-episode="all" aria-pressed="${milestoneEpisodeFilter === 'all'}">All</button>
+                ${episodes.map(episode => {
+                    const active = milestoneEpisodeFilter === episode;
+                    return `<button type="button" class="choice-episode-btn${active ? ' active' : ''}" data-milestone-episode="${escapeHtml(episode)}" aria-pressed="${active}">EP ${episodeNumber(episode)}</button>`;
+                }).join('')}
+            </div>
+        </div>`;
 
-            for (const [episode, items] of byEpisode) {
-                html += `<div class="journey-episode-title">${escapeHtml(episode)}</div><ul class="journey-list">`;
-                html += items.map(({ title, image }) => {
-                    const file = image ? image.split('/').pop() : '';
-                    const imgSrc = file ? `assets/img/choices/${escapeHtml(file)}` : '';
-                    const img = file ? `<img class="journey-item-img" src="${imgSrc}" alt="" loading="lazy" decoding="async">` : '';
-                    const attrs = imgSrc
-                        ? ` data-image="${imgSrc}" data-title="${escapeHtml(title)}" data-episode="${escapeHtml(episode)}" tabindex="0" role="button" aria-label="Enlarge evidence: ${escapeHtml(title)}"`
-                        : '';
-                    return `<li class="journey-item${imgSrc ? ' journey-item--clickable' : ''}"${attrs}>${img}<span class="journey-item-text">${escapeHtml(title)}</span></li>`;
-                }).join('');
-                html += '</ul>';
-            }
-            html += '</div>';
-            return html;
+        if (!items.length) {
+            return void (el.innerHTML = html + '<div class="journey-empty">No records found. Someone in filing is getting fired.</div></div>');
         }
 
-        const careerEl = document.getElementById('tab-career-milestones');
-        if (careerEl) careerEl.innerHTML = buildHtml(['career', 'romantic']);
+        const filtered = items.filter(item => milestoneEpisodeFilter === 'all' || item.episode === milestoneEpisodeFilter);
+        if (!filtered.length) {
+            return void (el.innerHTML = html + '<div class="journey-empty">No records found for that filter. The shredder must have gotten to it.</div></div>');
+        }
 
-        const interpersonalEl = document.getElementById('tab-interpersonal');
-        if (interpersonalEl) interpersonalEl.innerHTML = buildHtml(['romantic']);
+        html += '<div class="journey-hint">Click a milestone to enlarge the evidence photo. Click an episode header to fold the paperwork.</div>';
+
+        for (const episode of episodes) {
+            const episodeItems = filtered.filter(item => item.episode === episode);
+            if (!episodeItems.length) continue;
+            const collapsed = milestoneCollapsedEpisodes.has(episode);
+            const quip = EPISODE_QUIPS[episode] ?? '';
+            html += `<div class="journey-episode-block">
+                <button type="button" class="journey-episode-toggle" data-toggle-episode="${escapeHtml(episode)}" aria-expanded="${!collapsed}">
+                    <span class="journey-episode-title">${escapeHtml(episode)} <span class="journey-episode-count">(${episodeItems.length})</span></span>
+                    <span class="journey-toggle-icon">${collapsed ? '▸' : '▾'}</span>
+                </button>
+                ${quip ? `<span class="journey-episode-quip">${escapeHtml(quip)}</span>` : ''}
+            </div>
+            <ul class="journey-list"${collapsed ? ' hidden' : ''}>${episodeItems.map(item => milestoneItemMarkup(item, episode)).join('')}</ul>`;
+        }
+
+        html += '</div>';
+        el.innerHTML = html;
     }
+
+    function renderInterpersonalTab() {
+        const el = document.getElementById('tab-interpersonal');
+        if (!el) return;
+        const route = romanceRouteDetails(allStats);
+        const status = route.status;
+        const quips = {
+            'Blonde Blazer (Mandy)': 'Current route: Mandy. You mixed business with pleasure and filed it under “networking.”',
+            'Invisigal (Courtney)': 'Current route: Visi. HR has updated the “workplace proximity” risk assessment.',
+            'Under HR Review': 'Both routes active. HR has opened a folder, a second folder, and a crisis hotline.',
+            'None': 'You are married to the job. The job has not consented.',
+        };
+        let portraits = '';
+        if (status === 'Blonde Blazer (Mandy)' || status === 'Under HR Review') {
+            portraits += '<img class="romance-portrait" src="assets/img/bb.webp" alt="Blonde Blazer">';
+        }
+        if (status === 'Invisigal (Courtney)' || status === 'Under HR Review') {
+            portraits += '<img class="romance-portrait" src="assets/img/visi.webp" alt="Invisigal">';
+        }
+        if (!portraits) portraits = '<img class="romance-portrait romance-portrait--muted" src="assets/img/rob.webp" alt="Robert">';
+
+        let html = '<div class="journey-wrap">';
+        html += `<div class="romance-banner">
+            <div class="romance-portraits">${portraits}</div>
+            <div class="romance-banner-copy">
+                <div class="analysis-kicker">Active romance route</div>
+                <div class="romance-status">${escapeHtml(status ?? 'Unknown')}</div>
+                <p class="romance-quip">${escapeHtml(status ? (quips[status] ?? 'HR has questions.') : 'No romance flags in this save. Either you’re mysterious or the file is shy.')}</p>
+            </div>
+        </div>
+        <div class="romance-diagnostic">
+            <div class="romance-metric${route.blazerRoute ? ' is-active' : ''}"><span>Mandy route</span><strong>${route.blazerRoute ? 'ACTIVE' : 'INACTIVE'}</strong></div>
+            <div class="romance-metric${route.visiRoute ? ' is-active' : ''}"><span>Visi route</span><strong>${route.visiRoute ? 'ACTIVE' : 'INACTIVE'}</strong></div>
+            <div class="romance-metric"><span>Sweet Exit</span><strong>${route.sweet ?? '—'} / ${SWEET_EXIT_THRESHOLD}</strong></div>
+            <div class="romance-metric"><span>Leaned In</span><strong>${route.leanedIn ? 'YES' : 'NO'}</strong></div>
+        </div>`;
+
+        const romanticItems = currentJourneyItems.filter(item => item.category === 'romantic');
+        if (!romanticItems.length) {
+            html += '<div class="journey-empty">No romantic milestones found. The file is suspiciously drama-free.</div></div>';
+            el.innerHTML = html;
+            return;
+        }
+
+        html += '<div class="journey-hint">Click an exhibit to enlarge the evidence. HR calls it “dating”; we call it “documentation.”</div>';
+        const episodes = [...new Set(romanticItems.map(item => item.episode))]
+            .sort((a, b) => episodeNumber(a) - episodeNumber(b));
+        for (const episode of episodes) {
+            const episodeItems = romanticItems.filter(item => item.episode === episode);
+            html += `<div class="journey-episode-title">${escapeHtml(episode)} <span class="journey-episode-count">(${episodeItems.length})</span></div>`;
+            html += `<ul class="journey-list">${episodeItems.map(item => milestoneItemMarkup(item, episode)).join('')}</ul>`;
+        }
+        html += '</div>';
+        el.innerHTML = html;
+    }
+
+    document.getElementById('tab-career-milestones')?.addEventListener('click', (e) => {
+        const filterBtn = e.target.closest('button[data-milestone-episode]');
+        if (filterBtn) {
+            milestoneEpisodeFilter = filterBtn.dataset.milestoneEpisode;
+            renderCareerTab();
+            return;
+        }
+        const toggleBtn = e.target.closest('button[data-toggle-episode]');
+        if (toggleBtn) {
+            const episode = toggleBtn.dataset.toggleEpisode;
+            if (milestoneCollapsedEpisodes.has(episode)) milestoneCollapsedEpisodes.delete(episode);
+            else milestoneCollapsedEpisodes.add(episode);
+            renderCareerTab();
+        }
+    });
 
     const CHOICE_PLACEHOLDERS = new Set([
         'SUCCESS', 'Success', 'Untitled Sequence', 'PATROL HIT',
@@ -826,6 +1096,7 @@
         lastProfileSummary = summary;
         currentHrVerdicts = buildHrVerdicts(summary);
         currentVerdictIndex = 0;
+        refreshTickerLines();
         const { alignment, mentor, sweetExit, relationship, romanceSignals, visiOutcome, behavior, teamLabels, categoryCounts, insights } = summary;
         const heroPct = alignment.heroShare ?? 0;
         const antiPct = alignment.heroShare == null ? 0 : 100 - heroPct;
@@ -928,6 +1199,15 @@
         currentHrVerdicts = [];
         currentVerdictIndex = 0;
         lastProfileSummary = null;
+        milestoneEpisodeFilter = 'all';
+        milestoneCollapsedEpisodes.clear();
+        currentJourneyItems = [];
+        statsQueryFilter = '';
+        statsTypeFilter = 'all';
+        statsSortKey = 'name';
+        statsSortDir = 1;
+        renderStatsFilterChips();
+        refreshTickerLines();
         savepathHint.classList.remove('d-none');
         history.replaceState(null, '', window.location.pathname);
     }
@@ -996,7 +1276,7 @@
         savepathHint.classList.add('d-none');
         fileInfoSection.classList.remove('d-none');
         renderProfile(stats);
-        renderStats('');
+        resetStatsView();
         renderJourney(stats);
         renderChoices(choices);
         renderProfileAnalysis(stats, choices);
@@ -1053,18 +1333,108 @@
         showToast('Dossier exported. File it in triplicate.');
     }
 
+    function refreshTickerLines() {
+        const lines = [...BASE_TICKER_LINES];
+        const summary = lastProfileSummary;
+        if (summary) {
+            const { alignment, mentor, relationship, team, choices } = summary;
+            if (alignment.heroShare != null) {
+                lines.push(`Hero ${alignment.hero ?? 0} / Antihero ${alignment.antihero ?? 0}. PR calls the margin “branding.”`);
+            }
+            if (mentor.score != null) {
+                lines.push(mentor.meetsThreshold
+                    ? `Mentor Score ${mentor.score}/${mentor.threshold}. Visi is heroic now; please stop taking credit.`
+                    : `Mentor Score ${mentor.score}/${mentor.threshold}. HR recommends reading a leadership book, or at least holding one.`);
+            }
+            if (relationship) lines.push(`Romance desk: ${relationship}. Please update your emergency contact and your therapist.`);
+            if (team.newHire === 'Waterboy') lines.push('Waterboy hired. Hydration up 400%; paperwork unchanged.');
+            if (team.invisigalGone) lines.push('Invisigal cut from Z-Team. The break room has never been quieter.');
+            if (choices.narrative > 0) lines.push(`${choices.narrative} dialogue choices logged. Witnesses describe the conversation as “a lot.”`);
+        }
+        tickerLines = lines;
+        if (tickerIndex >= tickerLines.length) tickerIndex = 0;
+        if (tickerText) tickerText.textContent = tickerLines[tickerIndex];
+    }
+
+    function showNextTickerHeadline() {
+        if (!tickerLines.length) return;
+        tickerIndex = (tickerIndex + 1) % tickerLines.length;
+        if (tickerText) {
+            tickerText.textContent = tickerLines[tickerIndex];
+            tickerText.classList.remove('is-ticking');
+            void tickerText.offsetWidth;
+            tickerText.classList.add('is-ticking');
+        }
+    }
+
+    function cycleJobTitle() {
+        titleVariantIndex = (titleVariantIndex + 1) % JOB_TITLE_VARIANTS.length;
+        if (dispatchSubtitle) {
+            dispatchSubtitle.textContent = JOB_TITLE_VARIANTS[titleVariantIndex];
+            dispatchSubtitle.classList.remove('is-changing');
+            void dispatchSubtitle.offsetWidth;
+            dispatchSubtitle.classList.add('is-changing');
+        }
+        showToast('Job title updated. Pay grade unchanged.', 2200);
+    }
+
+    function showRandomHrMemo() {
+        const pool = [
+            'HR MEMO: Your file has been reviewed. Legally we saw nothing. Spiritually we saw everything.',
+            'HR MEMO: Reminder — “it was in the heat of the moment” is not a recognized legal defense.',
+            'HR MEMO: The coffee machine is a shared resource. So is your dignity.',
+            'HR MEMO: Please stop replying-all to the Z-Team thread. We know you did it.',
+            'HR MEMO: Your performance review is scheduled. Bring proof, or at least a plausible story.',
+        ];
+        const summary = lastProfileSummary;
+        if (summary) {
+            const verdicts = buildHrVerdicts(summary);
+            if (verdicts.length) pool.push(`HR MEMO: ${verdicts[Math.floor(Math.random() * verdicts.length)]}`);
+            if (summary.relationship) pool.push(`HR MEMO: Relationship status: ${summary.relationship}. Please stop making it the building’s problem.`);
+            if (summary.team.newHire) pool.push(`HR MEMO: ${summary.team.newHire} was a hiring decision. HR is using that word loosely.`);
+            if (summary.mentor.score != null) pool.push(`HR MEMO: Mentor Score ${summary.mentor.score}. We’ve seen worse. Not often, but we’ve seen it.`);
+        }
+        let idx = Math.floor(Math.random() * pool.length);
+        if (pool.length > 1 && idx === lastMemoIndex) idx = (idx + 1) % pool.length;
+        lastMemoIndex = idx;
+        showToast(pool[idx], 5200);
+    }
+
+    function initHeaderInteractions() {
+        refreshTickerLines();
+        titleCycleBtn?.addEventListener('click', cycleJobTitle);
+        dispatchTitle?.addEventListener('click', cycleJobTitle);
+        dispatchTitle?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycleJobTitle(); }
+        });
+        hrMemoBtn?.addEventListener('click', showRandomHrMemo);
+        dispatchBadge?.addEventListener('click', showRandomHrMemo);
+        dispatchBadge?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showRandomHrMemo(); }
+        });
+        dispatchTicker?.addEventListener('click', showNextTickerHeadline);
+        dispatchTicker?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showNextTickerHeadline(); }
+        });
+        if (!tickerTimer) {
+            tickerTimer = setInterval(() => {
+                if (!document.hidden) showNextTickerHeadline();
+            }, 7000);
+        }
+    }
+
     function copyText(text) {
         return navigator.clipboard?.writeText
             ? navigator.clipboard.writeText(text).then(() => true).catch(() => false)
             : Promise.resolve(false);
     }
 
-    function showToast(message) {
+    function showToast(message, duration = 2800) {
         if (!toast) return;
         toast.textContent = message;
         toast.classList.remove('d-none');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toast.classList.add('d-none'), 2800);
+        toastTimer = setTimeout(() => toast.classList.add('d-none'), duration);
     }
 
     function openLightbox({ image, title, episode }) {
@@ -1203,6 +1573,8 @@
             next.focus();
         });
     });
+
+    initHeaderInteractions();
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         window.addEventListener('load', () => {

@@ -28,6 +28,10 @@ python3 -m http.server 8000
 - **All 8 episodes covered** — career and relationship milestones plus a dedicated **Dialogue Choices** tab with your picked options grouped by episode, including the often-missing **Episode 6**.
 - **Profile Analysis** — a fan-made readout derived from your save: Hero vs Antihero composition bar, Mentor Score and Sweet Exit route gates with exact gaps, resolved Visi outcome, romance route checklist, command/team footprint, **Impulse under pressure** and **Team trust** behavior meters with evidence, written profile insights, a narrative-choice chart by episode, and a snarky **SDN HR Verdict** you can re-roll or copy as a dossier.
 - **Interactive dossier** — click any milestone screenshot to open a lightbox, filter dialogue choices with episode chips, copy the permalink with one click, export JSON, and enjoy a little Dispatch-style HR humor sprinkled through the interface.
+- **Interactive SDN header** — a live **SDN Wire** ticker with rotating snarky headlines (click for the next one), click-to-cycle job title, and an **HR memo** hotline button with random HR commentary based on your save.
+- **Career Milestones tab** — summary pills, episode filter chips, collapsible episode folders with per-episode quips, and clickable evidence photos.
+- **Interpersonal tab** — active romance route banner with portraits and an HR quip, Mandy/Visi route diagnostics, Sweet Exit and Leaned In flags, plus clickable romantic milestone exhibits.
+- **Official Use Only tab** — searchable raw stat table with type filter chips (All / Flags / Numbers / Non-zero), sortable Name/Value columns, type badges, and click-to-copy stat rows.
 - **Searchable dialogue choices** — filter options by text or episode chips, optionally reveal QTE placeholder entries, and show a clear fallback for unknown option IDs.
 - **Reads real Dispatch saves** — parses Unreal Engine 4.27 GVAS `.sav` files directly, including `SceneSnapshots` and `GlobalDataSection`.
 - **No upload, no server, no analytics script** — file parsing happens locally in your browser with JavaScript; there are no external font or analytics requests.

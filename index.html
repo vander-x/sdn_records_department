@@ -73,14 +73,23 @@
 <body>
 <div class="page">
 
-    <header class="dispatch-header">
-        <div class="dispatch-badge" aria-hidden="true">SDN</div>
+    <header class="dispatch-header" id="dispatchHeader">
+        <div class="dispatch-badge" id="dispatchBadge" role="button" tabindex="0" aria-label="Request an SDN HR memo">SDN</div>
         <div class="dispatch-heading">
             <div class="dispatch-eyebrow">SDN RECORDS DEPARTMENT // PERSONNEL DIVISION</div>
-            <h1 class="dispatch-title">DISPATCH <span>Save File Analyzer</span></h1>
+            <h1 class="dispatch-title" id="dispatchTitle" role="button" tabindex="0" title="Click to cycle job title">DISPATCH <span id="dispatchSubtitle">Save File Analyzer</span></h1>
             <div class="dispatch-tagline">CAREER MILESTONES · RELATIONSHIPS · DIALOGUE CHOICES · EPISODES 1–8</div>
+            <div class="dispatch-header-tools">
+                <button type="button" class="header-chip" id="hrMemoBtn">&#x260E; HR memo</button>
+                <button type="button" class="header-chip" id="titleCycleBtn">&#x21BB; Job title</button>
+            </div>
         </div>
         <div class="dispatch-splat" aria-hidden="true">!</div>
+        <div class="dispatch-ticker" id="dispatchTicker" role="status" aria-live="polite" title="Click for next SDN Wire headline">
+            <span class="ticker-label">SDN WIRE</span>
+            <span class="ticker-text" id="tickerText">Loading hot gossip...</span>
+            <span class="ticker-next">next &rarr;</span>
+        </div>
     </header>
 
     <!-- Upload Zone -->
@@ -290,18 +299,21 @@
                         <div class="search-row">
                             <span class="search-prompt">&gt;_</span>
                             <input type="text" id="searchInput" placeholder="Filter stats..." aria-label="Filter stats" autocomplete="off">
+                            <button type="button" class="btn-mini" id="clearStatsSearch">Clear</button>
                         </div>
+                        <div class="stats-filter-row" id="statsFilterRow" role="group" aria-label="Filter raw stats"></div>
                         <div class="table-scroll">
                             <table>
                                 <thead>
                                     <tr>
-                                        <th style="width:55%;">Stat Name</th>
-                                        <th style="width:45%;">Value</th>
+                                        <th style="width:55%;"><button type="button" class="stats-sort-btn" data-sort="name">Stat Name <span id="sortNameIcon">&#x2191;</span></button></th>
+                                        <th style="width:45%;"><button type="button" class="stats-sort-btn" data-sort="value">Value <span id="sortValueIcon"></span></button></th>
                                     </tr>
                                 </thead>
                                 <tbody id="variablesTable"></tbody>
                             </table>
                         </div>
+                        <div class="stats-footnote">Click any row to copy the raw stat. HR will deny everything.</div>
                     </div>
                 </div>
 

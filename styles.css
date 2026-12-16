@@ -2280,3 +2280,387 @@ body.lightbox-open { overflow: hidden; }
     .image-lightbox-meta h2 { font-size: 14px; }
     .hr-verdict-text { font-size: 24px; }
 }
+
+/* ── HEADER REINVENTION + ENHANCED TABS ─────────────── */
+.dispatch-header {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+        "badge heading splat"
+        "ticker ticker ticker";
+    align-items: center;
+    gap: 12px 16px;
+    padding: 14px 18px;
+}
+
+.dispatch-badge { grid-area: badge; cursor: pointer; }
+.dispatch-heading { grid-area: heading; }
+
+.dispatch-header-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.header-chip {
+    padding: 4px 8px;
+    border: 2px solid #000;
+    border-radius: 0;
+    background: #fffdf6;
+    color: #17110a;
+    box-shadow: 2px 2px 0 #000;
+    font-family: var(--display);
+    font-size: 7.5px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.header-chip:hover {
+    background: var(--game-cyan);
+    transform: translate(-1px, -1px);
+}
+
+.header-chip:focus-visible {
+    outline: 3px solid var(--game-cyan);
+    outline-offset: 2px;
+}
+
+.dispatch-splat {
+    grid-area: splat;
+    position: static;
+    transform: rotate(8deg);
+    width: 48px;
+    height: 48px;
+    align-self: center;
+    justify-self: center;
+}
+
+#dispatchTitle { cursor: pointer; }
+#dispatchTitle:focus-visible,
+.dispatch-badge:focus-visible,
+.dispatch-ticker:focus-visible {
+    outline: 3px solid var(--game-cyan);
+    outline-offset: 3px;
+}
+
+#dispatchSubtitle.is-changing { animation: subtitleFlip 0.25s ease; }
+
+@keyframes subtitleFlip {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.dispatch-ticker {
+    grid-area: ticker;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px 9px;
+    background: rgba(5, 11, 18, 0.55);
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+    cursor: pointer;
+    font-family: var(--mono);
+}
+
+.ticker-label {
+    flex-shrink: 0;
+    padding: 2px 6px;
+    background: var(--game-red);
+    color: #fff;
+    border: 1px solid #000;
+    font-family: var(--display);
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+}
+
+.ticker-text {
+    flex: 1;
+    min-width: 0;
+    color: #e8f6ff;
+    font-size: 11px;
+    line-height: 1.25;
+}
+
+.ticker-text.is-ticking { animation: tickerSlide 0.3s ease; }
+
+@keyframes tickerSlide {
+    from { opacity: 0; transform: translateX(8px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+.ticker-next {
+    flex-shrink: 0;
+    color: var(--game-cyan);
+    font-family: var(--display);
+    font-size: 7.5px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* Career Milestones enhancements */
+.journey-toolbar { margin-bottom: 12px; }
+
+.journey-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.journey-summary-pill {
+    padding: 4px 8px;
+    border: 2px solid #000;
+    background: #fffdf6;
+    color: #17110a;
+    box-shadow: 2px 2px 0 #000;
+    font-family: var(--display);
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.journey-summary-pill:nth-child(1) { background: var(--game-cyan); }
+.journey-summary-pill:nth-child(2) { background: var(--game-yellow); }
+
+.journey-summary-quip {
+    font-size: 10px;
+    font-style: italic;
+    color: #5b4526;
+}
+
+.journey-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.journey-episode-block {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    margin-bottom: 7px;
+}
+
+.journey-episode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+.journey-episode-toggle:focus-visible {
+    outline: 2px solid #000;
+    outline-offset: 2px;
+}
+
+.journey-episode-toggle .journey-episode-title {
+    margin: 0;
+    cursor: pointer;
+}
+
+.journey-toggle-icon {
+    padding: 1px 5px;
+    border: 2px solid #000;
+    background: #fffdf6;
+    color: #000;
+    box-shadow: 2px 2px 0 #000;
+    font-family: var(--display);
+    font-size: 10px;
+}
+
+.journey-episode-quip {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-style: italic;
+    color: #7a5a2e;
+}
+
+.journey-list[hidden] { display: none; }
+
+/* Interpersonal enhancements */
+.romance-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    background: #fffdf6;
+    border: 2px solid #000;
+    border-left: 8px solid var(--game-red);
+    box-shadow: 4px 4px 0 #000;
+}
+
+.romance-portraits {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.romance-portrait {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    object-position: center top;
+    border: 2px solid #000;
+    border-radius: 50%;
+    box-shadow: 2px 2px 0 #000;
+}
+
+.romance-portrait--muted {
+    filter: grayscale(0.4);
+    opacity: 0.85;
+}
+
+.romance-status {
+    margin: 2px 0 4px;
+    font-family: var(--display);
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #17110a;
+}
+
+.romance-quip {
+    font-size: 11px;
+    line-height: 1.4;
+    color: #3b2a15;
+}
+
+.romance-diagnostic {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.romance-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 8px;
+    border: 2px solid #000;
+    background: #fffdf6;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.28);
+}
+
+.romance-metric span {
+    font-family: var(--display);
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8b7355;
+}
+
+.romance-metric strong {
+    font-family: var(--display);
+    font-size: 11px;
+    color: #17110a;
+}
+
+.romance-metric.is-active { background: #c8f4ff; }
+.romance-metric.is-active strong { color: #086b4b; }
+
+/* Official Use Only enhancements */
+.stats-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 4px 10px;
+}
+
+.search-row .btn-mini {
+    flex-shrink: 0;
+    margin-left: 4px;
+}
+
+.stats-sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.stats-sort-btn:hover {
+    color: #5C3A1A;
+    text-decoration: underline;
+}
+
+.stat-row { cursor: copy; }
+.stat-row:hover { background: rgba(255, 210, 63, 0.28) !important; }
+.stat-row:focus-visible { outline: 2px solid #5C3A1A; outline-offset: -2px; }
+
+.stat-type-badge {
+    display: inline-block;
+    margin-right: 7px;
+    padding: 1px 4px;
+    border: 1px solid #000;
+    font-family: var(--display);
+    font-size: 6.5px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    vertical-align: middle;
+}
+
+.stat-type-badge.is-flag { background: var(--game-yellow); color: #17110a; }
+.stat-type-badge.is-num { background: var(--game-cyan); color: #17110a; }
+
+.stats-empty {
+    padding: 18px 10px;
+    text-align: center;
+    color: #6b5433;
+    font-style: italic;
+}
+
+.stats-footnote {
+    padding: 8px 4px 0;
+    font-size: 9px;
+    font-style: italic;
+    letter-spacing: 0.06em;
+    color: #7a5a2e;
+}
+
+@media (max-width: 620px) {
+    .dispatch-header {
+        grid-template-columns: auto 1fr;
+        grid-template-areas:
+            "badge heading"
+            "ticker ticker";
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .dispatch-splat { display: none; }
+    .dispatch-header-tools { margin-top: 6px; }
+    .ticker-text { font-size: 10px; }
+    .ticker-next { display: none; }
+    .journey-episode-quip { display: block; width: 100%; }
+    .romance-diagnostic { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .romance-banner { align-items: flex-start; }
+    .romance-portrait { width: 44px; height: 44px; }
+}
