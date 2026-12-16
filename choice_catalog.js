@@ -1,4 +1,5 @@
 // Generated from https://github.com/earlyboot/dispatch-playerstats (MIT License, Copyright (c) 2025 ploxxy)
+// See THIRD_PARTY_NOTICES.md for the full MIT license notice.
 // Maps Dispatch option GUIDs (as written in choices.ts) to choice text and episode.
 export const choice_catalog = {
   '0046E8A739184838BBD3C7268209FCC5': { text: "BUCKET SUCCESS", episode: 1 },

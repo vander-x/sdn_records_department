@@ -33,7 +33,7 @@ python3 -m http.server 8000
 - **Choice decoding** — `CHOICE_...` records are matched against the option catalog and shown as readable dialogue text. QTE placeholder entries (`SUCCESS`, `Untitled Sequence`, etc.) are skipped for a cleaner list.
 - **Mobile-friendly** — responsive layout works on desktop and phones.
 - **Shareable stat links** — the Link button compresses your tracked stats into a URL-safe permalink. It does **not** include your save file or dialogue choice list.
-- **Free and open source** — released under the Unlicense; choice text catalog derived from `earlyboot/dispatch-playerstats` under the MIT License.
+- **Free and open source** — released under the MIT License; original upstream code by russiancatfood was published under the Unlicense, and the choice text catalog derived from `earlyboot/dispatch-playerstats` is MIT (see `THIRD_PARTY_NOTICES.md`).
 
 ## What It Shows
 
@@ -116,13 +116,15 @@ gvas_parser/sav_reader.js   Unreal GVAS .sav reader
 gvas_parser/sav_properties.js
 gvas_parser/choice_decoder.js  CHOICE_ option decoding
 gvas_parser/permalink_map.js
-choice_catalog.js           Option GUID → dialogue text catalog (MIT attribution)
+choice_catalog.js           Option GUID → dialogue text catalog (MIT, see notices)
 stats_catalog.js            Milestone and outcome definitions
+THIRD_PARTY_NOTICES.md      Upstream and third-party license notices
 assets/img/                 UI images and milestone screenshots
 ```
 
 ## License & Attribution
 
-- Tool code: **The Unlicense** (public domain).
-- Choice text catalog (`choice_catalog.js`): derived from [`earlyboot/dispatch-playerstats`](https://github.com/earlyboot/dispatch-playerstats), **MIT License**, Copyright (c) 2025 ploxxy.
+- This fork and its new code: **MIT License** — see `LICENSE`.
+- Original SDN Records Department by russiancatfood: originally published under **The Unlicense**.
+- Choice text catalog (`choice_catalog.js`): derived from [`earlyboot/dispatch-playerstats`](https://github.com/earlyboot/dispatch-playerstats), **MIT License**, Copyright (c) 2025 ploxxy. Full notice in `THIRD_PARTY_NOTICES.md`.
 - Dispatch and its assets, characters, names, and dialogue are property of AdHoc Studio. This project is an unofficial fan utility.
