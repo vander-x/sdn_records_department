@@ -1306,6 +1306,7 @@
                     <div class="paper-tabs">
                         <button class="paper-tab active" data-tab="career-milestones">Career Milestones</button>
                         <button class="paper-tab" data-tab="interpersonal">Interpersonal</button>
+                        <button class="paper-tab" data-tab="dialogue-choices">Dialogue Choices</button>
                         <button class="paper-tab" data-tab="official-use-only">Official Use Only</button>
                     </div>
 
@@ -1313,6 +1314,9 @@
                     </div>
 
                     <div class="paper-tab-content" id="tab-interpersonal">
+                    </div>
+
+                    <div class="paper-tab-content" id="tab-dialogue-choices">
                     </div>
 
                     <div class="paper-tab-content" id="tab-official-use-only">
@@ -1365,6 +1369,7 @@
 
 <script type="module">
     import { SavReader } from './gvas_parser/sav_reader.js?da06451';
+    import { extractPlayerChoices } from './gvas_parser/choice_decoder.js?da06451';
     import { stats_to_hash_map } from './gvas_parser/permalink_map.js?da06451';
     import { player_journey } from './stats_catalog.js?da06451';
 
@@ -1481,7 +1486,8 @@
                         }
                     }
 
-                    resolve({ header, stats });
+                    const choices = extractPlayerChoices(properties);
+                    resolve({ header, stats, choices });
                 } catch (err) {
                     reject(err);
                 }
@@ -1499,11 +1505,12 @@
                 errorDisplay.classList.remove('d-none');
                 errorMessage.textContent = parseResult.reason.message;
             } else {
-                const { header, stats } = parseResult.value;
+                const { header, stats, choices } = parseResult.value;
                 allStats = stats;
                 renderProfile(stats);
                 renderStats('');
                 renderJourney(stats);
+                renderChoices(choices);
             }
         });
     }
@@ -1716,6 +1723,47 @@
         if (interpersonalEl) interpersonalEl.innerHTML = buildHtml(['romantic']);
     }
 
+    const CHOICE_PLACEHOLDERS = new Set([
+        'SUCCESS', 'Success', 'Untitled Sequence', 'PATROL HIT',
+        'BUCKET SUCCESS', 'Intentionally Blank',
+    ]);
+
+    function escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function renderChoices(choices) {
+        const el = document.getElementById('tab-dialogue-choices');
+        if (!el) return;
+
+        const byEpisode = new Map();
+        for (const choice of choices ?? []) {
+            if (CHOICE_PLACEHOLDERS.has(choice.text)) continue;
+            if (!byEpisode.has(choice.episode)) byEpisode.set(choice.episode, []);
+            const list = byEpisode.get(choice.episode);
+            if (!list.includes(choice.text)) list.push(choice.text);
+        }
+
+        const episodes = [...byEpisode.keys()].sort((a, b) => a - b);
+        let html = '<div class="journey-wrap">';
+        for (const episode of episodes) {
+            const label = episode ? `Episode ${episode}` : 'Other';
+            html += `<div class="journey-episode-title">${label}</div><ul class="journey-list">`;
+            html += byEpisode.get(episode)
+                .map(text => `<li class="journey-item"><span class="journey-item-text">${escapeHtml(text)}</span></li>`)
+                .join('');
+            html += '</ul>';
+        }
+        if (!episodes.length) html += '<div class="journey-empty">No dialogue choices found.</div>';
+        html += '</div>';
+        el.innerHTML = html;
+    }
+
     function resetToUpload() {
         fileInput.value = '';
         fileInfoSection.classList.add('d-none');
@@ -1728,6 +1776,8 @@
         if (journeyEl) journeyEl.innerHTML = '';
         const interpersonalEl = document.getElementById('tab-interpersonal');
         if (interpersonalEl) interpersonalEl.innerHTML = '';
+        const dialogueEl = document.getElementById('tab-dialogue-choices');
+        if (dialogueEl) dialogueEl.innerHTML = '';
         allStats = {};
         savepathHint.classList.remove('d-none');
         history.replaceState(null, '', window.location.pathname);
@@ -1791,6 +1841,7 @@
         renderProfile(stats);
         renderStats('');
         renderJourney(stats);
+        renderChoices([]);
     }
 
     loadFromPermalink();
