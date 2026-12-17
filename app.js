@@ -12,6 +12,7 @@
     import { pt_game_texts } from './pt_game_texts.js';
     import { pt_ui_texts, pt_ui_patterns } from './pt_ui_texts.js';
     import { pt_trophy_texts } from './pt_trophy_texts.js';
+    import { buildReplayForks, buildRouteArchive, catalogProgress } from './endgame.js';
 
     const uploadZone     = document.getElementById('uploadZone');
     const fileInput      = document.getElementById('fileInput');
@@ -1931,6 +1932,161 @@
         updateWhatIf();
     }
 
+    function renderDebriefCard(summary, stats, choices) {
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
+        const killed = numberOrNull(stats['BV_Robert Killed Shroud']);
+        const completed = killed != null;
+        const trophies = buildTrophies({ stats, choices, gameplay: allGameplay });
+        const catalog = catalogProgress(getPlannerEntries(), choices);
+        const narrative = (choices ?? []).filter(choice => choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text));
+        const profile = buildPlayerProfile({ summary, stats, narrativeChoices: narrative });
+        const rarest = getRarestChoices(choices)[0];
+        const teamChanges = [];
+        if (summary.team.termination) teamChanges.push(pt ? `Cortou ${summary.team.termination}` : `Cut ${summary.team.termination}`);
+        if (summary.team.newHire) teamChanges.push(pt ? `Contratou ${summary.team.newHire}` : `Hired ${summary.team.newHire}`);
+        const shroudText = summary.visiGood === false
+            ? L('Visi killed Shroud', 'Visi matou Shroud')
+            : killed === 1 ? L('Killed Shroud', 'Matou Shroud') : killed === 0 ? L('Spared Shroud', 'Poupou Shroud') : L('Unknown', 'Desconhecido');
+        const visiText = summary.visiGood === true ? L('Hero path', 'Caminho de herói') : summary.visiGood === false ? L('Villain path', 'Caminho de vilã') : L('Unknown', 'Desconhecido');
+        const relationshipText = summary.relationship === 'Blonde Blazer (Mandy)'
+            ? 'Blonde Blazer (Mandy)'
+            : summary.relationship === 'Invisigal (Courtney)'
+                ? 'Invisigal (Courtney)'
+                : summary.relationship === 'Under HR Review'
+                    ? L('Under HR Review', 'Em revisão do RH')
+                    : summary.relationship === 'None'
+                        ? L('No romance', 'Sem romance')
+                        : L('Unknown', 'Desconhecido');
+        const tile = (label, value, note = '') => `<div class="debrief-tile">
+            <span class="debrief-tile-label">${escapeHtml(label)}</span>
+            <strong class="debrief-tile-value">${escapeHtml(value)}</strong>
+            ${note ? `<span class="debrief-tile-note">${escapeHtml(note)}</span>` : ''}
+        </div>`;
+        const summaryLine = completed
+            ? L(
+                `Run closed with the ${summary.alignment.label} ending${summary.relationship && summary.relationship !== 'None' ? ` and ${summary.relationship} route` : ''}. ${trophies.counts.earned} trophies confirmed from this save; ${catalog.untested} catalog options still unseen.`,
+                `Run fechada com o final ${summary.alignment.label}${summary.relationship && summary.relationship !== 'None' ? ` e rota ${summary.relationship}` : ''}. ${trophies.counts.earned} troféus confirmados neste save; ${catalog.untested} opções do catálogo ainda não vistas.`
+            )
+            : L('No final Episode 8 outcome on file yet. This debrief fills in as the run progresses.', 'Nenhum desfecho final do Episódio 8 registrado ainda. Este debrief é preenchido conforme a run avança.');
+        return `<article class="analysis-card analysis-card--wide debrief-card" id="runDebriefCard">
+            <div class="debrief-head">
+                <div>
+                    <div class="analysis-kicker">${L('Run debrief // final performance review', 'Debrief da run // avaliação final de desempenho')}</div>
+                    <div class="analysis-headline">${completed ? L('Case closed', 'Caso encerrado') : L('Run in progress', 'Run em andamento')}</div>
+                    <p class="analysis-copy">${escapeHtml(summaryLine)}</p>
+                </div>
+                <div class="debrief-stamp${completed ? ' is-closed' : ''}">${L(completed ? 'FILE CLOSED' : 'OPEN FILE', completed ? 'ARQUIVO FECHADO' : 'ARQUIVO ABERTO')}</div>
+            </div>
+            <div class="debrief-grid">
+                ${tile(L('Ending', 'Final'), summary.alignment.label, `Hero ${summary.alignment.hero ?? '—'} / Antihero ${summary.alignment.antihero ?? '—'}`)}
+                ${tile(L('Visi outcome', 'Resultado da Visi'), visiText, summary.visiOutcome || L('Not resolved', 'Não resolvido'))}
+                ${tile(L('Romance', 'Romance'), relationshipText, summary.relationship ? L('Route on file', 'Rota registrada') : L('No route', 'Sem rota'))}
+                ${tile(L('Shroud fate', 'Destino do Shroud'), shroudText, L('Finale ledger', 'Registro do final'))}
+                ${tile(L('Team changes', 'Mudanças na equipe'), teamChanges.join(' · ') || L('None', 'Nenhuma'), L('Roster ledger', 'Registro do time'))}
+                ${tile(L('Player persona', 'Persona do jogador'), profile.code, profile.archetype.name)}
+                ${tile(L('Trophies derived', 'Troféus derivados'), `${trophies.counts.earned} / ${trophies.counts.total}`, L(`${trophies.counts.locked} locked · ${trophies.counts.unknown} not in save`, `${trophies.counts.locked} bloqueados · ${trophies.counts.unknown} fora do save`))}
+                ${tile(L('Catalog seen', 'Catálogo visto'), `${catalog.seen} / ${catalog.total}`, L(`${catalog.percent}% of options`, `${catalog.percent}% das opções`))}
+            </div>
+            ${rarest ? `<div class="debrief-rarest"><span>${L('Rarest pick', 'Escolha mais rara')}</span><strong>${escapeHtml(cleanChoiceText(rarest.text))}</strong><em>${rarest.globalStats.percent}% ${L('of players', 'dos jogadores')}</em></div>` : ''}
+        </article>`;
+    }
+
+    function renderReplayRadarCard(summary, stats, choices) {
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
+        const forks = buildReplayForks(summary, stats);
+        const progress = catalogProgress(getPlannerEntries(), choices);
+        const rows = forks.map(fork => `<li class="replay-fork">
+            <span class="replay-fork-ep">${escapeHtml(fork.episode)}</span>
+            <div class="replay-fork-body">
+                <span class="replay-fork-label">${escapeHtml(fork.label)}</span>
+                <strong class="replay-fork-chosen">${escapeHtml(fork.chosen)}</strong>
+                <span class="replay-fork-alt">${escapeHtml(fork.alt)}</span>
+            </div>
+        </li>`).join('');
+        return `<article class="analysis-card analysis-card--wide replay-card" id="replayRadarCard">
+            <div class="analysis-kicker">${L('Replay radar // unseen paths', 'Radar de replay // caminhos não vistos')}</div>
+            <p class="analysis-copy">${L('The major forks on file, plus how much of the catalog this run touched. Use it to pick the next shift.', 'Os principais forks registrados, e o quanto do catálogo esta run tocou. Use para escolher o próximo turno.')}</p>
+            ${forks.length ? `<ul class="replay-forks">${rows}</ul>` : `<div class="analysis-empty">${L('No branch flags found yet. The plot is still warming up.', 'Nenhuma flag de ramificação ainda. A trama está esquentando.')}</div>`}
+            <div class="replay-progress">
+                <div class="replay-progress-head"><span>${L('Catalog seen', 'Catálogo visto')}</span><strong>${progress.seen} / ${progress.total} · ${progress.percent}%</strong></div>
+                <div class="analysis-meter"><span style="width:${progress.percent}%"></span></div>
+                <div class="analysis-split"><span>${L(`${progress.untested} options untested`, `${progress.untested} opções não testadas`)}</span><span>${L('One run never sees it all.', 'Uma run nunca vê tudo.')}</span></div>
+            </div>
+            <button type="button" class="btn-mini" data-jump-tab="dialogue-choices" data-open-planner="true">${L('Open Choice Planner', 'Abrir planejador de escolhas')}</button>
+        </article>`;
+    }
+
+    function renderRouteArchiveCard(summary) {
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
+        const archive = buildRouteArchive(summary);
+        const endingPt = { 'True Hero': 'Herói de verdade', Antihero: 'Anti-herói', Everyman: 'Homem comum' };
+        const criteriaPt = {
+            'Hero ≥ 20': 'Herói ≥ 20',
+            'Antihero ≥ 20': 'Anti-herói ≥ 20',
+            'Hero and Antihero both < 20': 'Herói e Anti-herói ambos < 20',
+            'Kissed Blazer, or chose Mandy and didn’t back out': 'Beijou Blazer, ou escolheu Mandy e não recuou',
+            'Leaned In + Visi hero path': 'Leanou + caminho de herói da Visi',
+            'No active romance route': 'Nenhuma rota romântica ativa',
+        };
+        const item = (entry) => `<li class="archive-item${entry.current ? ' is-current' : ''}">
+            <span class="archive-name">${escapeHtml(pt ? (endingPt[entry.label] || entry.label) : entry.label)}</span>
+            <span class="archive-criteria">${escapeHtml(pt ? (criteriaPt[entry.criteria] || entry.criteria) : entry.criteria)}</span>
+            ${entry.current ? `<span class="archive-current">${L('CURRENT', 'ATUAL')}</span>` : ''}
+        </li>`;
+        return `<article class="analysis-card analysis-card--wide archive-card" id="routeArchiveCard">
+            <div class="analysis-kicker">${L('Ending & route archive', 'Arquivo de finais e rotas')}</div>
+            <p class="analysis-copy">${L('The verified outcomes on file. Your current run is flagged; the rest are the other folders worth pulling.', 'Os desfechos verificados. Sua run atual está marcada; o resto são as outras pastas que valem puxar.')}</p>
+            <div class="archive-grid">
+                <div>
+                    <div class="archive-heading">${L('Robert ending', 'Final do Robert')}</div>
+                    <ul class="archive-list">${archive.endings.map(item).join('')}</ul>
+                </div>
+                <div>
+                    <div class="archive-heading">${L('Romance route', 'Rota romântica')}</div>
+                    <ul class="archive-list">${archive.romances.map(item).join('')}</ul>
+                </div>
+            </div>
+            <p class="archive-note">${L(archive.tacticianNote, 'O final Tactician não é derivável dos dados do save.')}</p>
+        </article>`;
+    }
+
+    function renderRecapCard(stats, choices) {
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
+        const items = resolveJourneyItems(stats);
+        const narrative = (choices ?? []).filter(choice => choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text));
+        const episodes = Array.from({ length: 8 }, (_, index) => index + 1);
+        const episodeHtml = episodes.map(number => {
+            const label = `Episode ${number}`;
+            const epItems = items.filter(item => episodeNumber(item.episode) === number).slice(0, 3);
+            const fallbackChoices = epItems.length ? [] : narrative
+                .filter(choice => choice.episode === number && choice.image)
+                .slice(0, 2);
+            const highlights = epItems.map(item => {
+                const file = item.image ? item.image.split('/').pop() : '';
+                const image = file ? `assets/img/choices/${file}` : '';
+                return `<li class="recap-item">${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy" decoding="async">` : ''}<span>${escapeHtml(item.title)}</span></li>`;
+            }).join('') + fallbackChoices.map(choice => {
+                const text = cleanChoiceText(choice.text || '');
+                return `<li class="recap-item">${choice.image ? `<img src="${escapeHtml(choice.image)}" alt="" loading="lazy" decoding="async">` : ''}<span><em>${L('Choice:', 'Escolha:')}</em> ${escapeHtml(text)}</span></li>`;
+            }).join('');
+            return `<div class="recap-episode">
+                <div class="recap-episode-head"><span class="recap-ep">EP ${number}</span><span class="recap-quip">${escapeHtml(EPISODE_QUIPS[label] || '')}</span></div>
+                ${highlights ? `<ul class="recap-list">${highlights}</ul>` : `<div class="recap-empty">${L('No key scene logged.', 'Nenhuma cena-chave registrada.')}</div>`}
+            </div>`;
+        }).join('');
+        return `<details class="analysis-card analysis-card--wide recap-card" id="runRecapCard">
+            <summary class="recap-summary">
+                <span><span class="analysis-kicker">${L('Run in 8 scenes', 'Run em 8 cenas')}</span><strong>${L('Story recap // open the case file', 'Resumo da história // abrir o caso')}</strong></span>
+                <span class="recap-toggle">${L('Open', 'Abrir')}</span>
+            </summary>
+            <div class="recap-grid">${episodeHtml}</div>
+        </details>`;
+    }
+
     function renderProfileAnalysis(stats, choices) {
         const el = document.getElementById('tab-profile-analysis');
         if (!el) return;
@@ -1959,6 +2115,8 @@
         el.innerHTML = `<div class="analysis-wrap">
             <div class="analysis-note">Fan-made readout computed from your save flags${summary.choices.narrative ? ' and narrative dialogue choices' : ''}. It describes this run; it is not an official ending predictor. The numbers are real — the attitude is HR’s.</div>
             <div class="analysis-grid">
+                ${renderDebriefCard(summary, stats, choices)}
+                ${renderReplayRadarCard(summary, stats, choices)}
                 <article class="analysis-card">
                     <div class="analysis-kicker">Robert ending</div>
                     <div class="analysis-headline">${escapeHtml(alignment.label)}</div>
@@ -1996,12 +2154,14 @@
                 </article>
                 ${renderPlayerProfileCard(summary, stats, choices)}
                 ${renderRarestCard(choices)}
+                ${renderRouteArchiveCard(summary)}
                 ${renderWhatIfCard(stats)}
                 <article class="analysis-card analysis-card--wide">
                     <div class="analysis-kicker">Narrative dialogue choices by episode</div>
                     <p class="analysis-copy">${summary.choices.narrative} narrative choice${summary.choices.narrative === 1 ? '' : 's'}${summary.choices.technical ? ` · ${summary.choices.technical} QTE/technical entries hidden by default` : ''}</p>
                     ${episodeHtml}
                 </article>
+                ${renderRecapCard(stats, choices)}
             </div>
         </div>`;
         updateWhatIf();
@@ -2945,6 +3105,13 @@
         const jumpBtn = e.target.closest('[data-jump-tab]');
         if (jumpBtn) {
             jumpToProfileTab(jumpBtn.dataset.jumpTab, jumpBtn.dataset.jumpSort);
+            if (jumpBtn.dataset.openPlanner === 'true' && plannerMode) {
+                plannerMode.checked = true;
+                renderChoiceSpeakerFilter();
+                renderChoiceEpisodeFilters();
+                renderChoicesContextSummary();
+                renderChoicesList();
+            }
             return;
         }
         const item = e.target.closest('.journey-item--clickable, .choice-scene-thumb');

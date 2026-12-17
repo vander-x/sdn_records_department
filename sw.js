@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sdn-records-v32';
+const CACHE_NAME = 'sdn-records-v33';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -16,6 +16,7 @@ const CORE_ASSETS = [
     './trophy_catalog.js',
     './trophy_logic.js',
     './player_profile.js',
+    './endgame.js',
     './pt_game_texts.js',
     './pt_ui_texts.js',
     './pt_trophy_texts.js',

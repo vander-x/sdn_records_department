@@ -42,6 +42,7 @@ No download, no account, no backend. Drop the `.sav`, get the receipts. HR is al
 
 - **Dialogue Choices with memory** — every picked option, with speaker, preceding line, scene stills, lightbox, search, speaker/episode filters, rarity sort, and transcript coverage. Duplicate option IDs are resolved by node; missing lines are labeled, never invented.
 - **Profile Analysis that actually reads the run** — verified Hero/Antihero **20-point** gates, Mentor **40**, Sweet Exit **5**, Visi outcome, romance flags, impulse/trust meters, rarest picks with HR roasts, a what-if simulator, and a rerollable HR verdict.
+- **Post-game debrief** — a **Run Debrief** card with ending/route/Shroud/team/persona/trophy/catalog-seen tiles (e.g. 14/36 trophies, 148/488 options seen), a **Replay Radar** with your major forks vs. the other branch and untested options, a collapsible **Run in 8 Scenes** recap with stills, and an **Ending & Route Archive** checklist.
 - **Player Persona (MBTI-inspired, fan-made)** — a playstyle read with four transparent axes, sample sizes, confidence tags, and a `?` when the save lacks data. Gameplay entertainment, not a clinical test.
 - **Trophy Case — all 36 official trophies** — audits story choices, career rank, hero progression, shift records, and more against the save. Each trophy is **Earned**, **Locked**, or **Not in save** with the evidence shown. Not a Steam/PSN sync.
 - **Choice Planner + Spoiler Guard** — browse every catalog option with **PICKED / UNTESTED** badges, then hide anything past the episode you've reached. Perfect for replays without getting spoiled.
@@ -68,7 +69,7 @@ npm test          # catalog, parser, personality, trophies, persona, pt-BR
 npm run test:browser  # Chrome smoke: tabs, planner, spoiler guard, PNG, flags selector
 ```
 
-Tests cover duplicate-node decoding, unknown option IDs, legacy + node-aware permalinks, exclusive trophy branches, missing gameplay records, full pt-BR coverage, and browser smoke. CI runs both suites on every push.
+Tests cover duplicate-node decoding, unknown option IDs, legacy + node-aware permalinks, exclusive trophy branches, missing gameplay records, full pt-BR coverage, post-game debrief/replay helpers, and browser smoke. CI runs both suites on every push.
 
 ## Privacy
 
@@ -95,6 +96,7 @@ gvas_parser/                      GVAS reader, choice decoder, SGP/PHD gameplay 
 choice_*.js, stats_catalog.js     choice/text/node/scene/global-stat catalogs
 trophy_catalog.js, trophy_logic.js  36-trophy audit
 player_profile.js                 MBTI-inspired playstyle card
+endgame.js                        replay forks, route archive, catalog progress
 pt_*.js                           official pt-BR game lines + UI/trophy copy
 sw.js, manifest.webmanifest       PWA + offline cache
 worker/index.js                   optional Cloudflare Worker for OG previews
