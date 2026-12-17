@@ -17,13 +17,17 @@ No download, no account, no backend. Drop the `.sav`, get the receipts. HR is al
 
 ![SDN Records Department — Personnel File overview](assets/img/screenshots/overview.webp)
 
-| Profile Analysis | Interpersonal |
+| Profile Analysis (Run Debrief + Replay Radar) | Interpersonal |
 |---|---|
-| ![Profile Analysis tab](assets/img/screenshots/profile-analysis.webp) | ![Interpersonal tab](assets/img/screenshots/interpersonal.webp) |
+| ![Profile Analysis tab with Run Debrief and Replay Radar](assets/img/screenshots/profile-analysis.webp) | ![Interpersonal tab](assets/img/screenshots/interpersonal.webp) |
 
-| Dialogue Choices | Trophy Case |
+| Dialogue Choices | Choice Planner |
 |---|---|
-| ![Dialogue Choices with scene stills and context](assets/img/screenshots/dialogue-choices.webp) | ![Trophy Case audit](assets/img/screenshots/trophy-case.webp) |
+| ![Dialogue Choices with scene stills and context](assets/img/screenshots/dialogue-choices.webp) | ![Choice Planner with scene thumbnails and picked badges](assets/img/screenshots/choice-planner.webp) |
+
+| Trophy Case | PT-BR interface |
+|---|---|
+| ![Trophy Case audit](assets/img/screenshots/trophy-case.webp) | ![Portuguese translated dialogue choices](assets/img/screenshots/pt-br.webp) |
 
 ## Open the file
 
