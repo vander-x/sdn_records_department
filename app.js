@@ -9,6 +9,8 @@
     import { choice_node_catalog } from './choice_nodes.js';
     import { choice_catalog } from './choice_catalog.js';
     import { choice_global_stats } from './choice_global_stats.js';
+    import { choice_scene_images } from './choice_scene_images.js';
+    import { choice_node_scenes } from './choice_node_scenes.js';
     import { pt_game_texts } from './pt_game_texts.js';
     import { pt_ui_texts, pt_ui_patterns } from './pt_ui_texts.js';
     import { pt_trophy_texts } from './pt_trophy_texts.js';
@@ -1257,6 +1259,7 @@
         plannerEntries = [];
         for (const [node, meta] of Object.entries(choice_node_catalog)) {
             (meta?.options ?? []).forEach((optionId, index) => {
+                const specificFile = choice_scene_images[node]?.[optionId];
                 plannerEntries.push({
                     node,
                     episode: meta.episode ?? 0,
@@ -1266,6 +1269,7 @@
                     index,
                     text: choice_catalog[optionId]?.text ?? null,
                     globalStats: choice_global_stats[optionId] ?? null,
+                    image: specificFile ? `assets/img/choices/${specificFile}` : (choice_node_scenes[node] || null),
                 });
             });
         }
@@ -1338,8 +1342,15 @@
                 const pct = entry.globalStats
                     ? `<span class="planner-pct">${entry.globalStats.percent}% ${pt ? 'dos jogadores' : 'of players'}</span>`
                     : '';
+                let imageHtml = '';
+                if (entry.image) {
+                    const imageSrc = escapeHtml(entry.image);
+                    const srcset = thumbSrcset(entry.image);
+                    imageHtml = `<button type="button" class="choice-scene-thumb planner-thumb" data-image="${imageSrc}" data-title="${escapeHtml(entry.text || 'Scene')}" data-episode="${escapeHtml(`EP ${entry.episode || '—'} · ${formatNodeLabel(entry.node)}`)}" aria-label="${pt ? 'Ampliar cena' : 'Enlarge scene'}: ${escapeHtml(entry.text || '')}"><img src="${imageSrc}"${srcset ? ` srcset="${escapeHtml(srcset)}" sizes="(max-width: 620px) 160px, 132px"` : ''} alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">${pt ? 'Cena' : 'Scene'}</span></button>`;
+                }
                 return `<li class="planner-card${picked ? ' planner-card--picked' : ''}">
                     <span class="planner-status">${picked ? (pt ? 'ESCOLHIDA' : 'PICKED') : (pt ? 'NÃO TESTADA' : 'UNTESTED')}</span>
+                    ${imageHtml}
                     <div class="planner-body">
                         <span class="planner-text">${label}</span>
                         <span class="planner-meta">${escapeHtml(meta)}</span>
