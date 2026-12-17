@@ -199,7 +199,7 @@ try {
         URL.createObjectURL = blob => { window.__png.size = blob.size; return origCreate(blob); };
         HTMLAnchorElement.prototype.click = function () { window.__png.clicked = this.download; };
         document.getElementById('exportPngBtn').click();
-        await sleep(350);
+        for (let i = 0; i < 100 && !window.__png.clicked; i++) await sleep(50);
         document.querySelector('.lang-option[data-lang="pt-BR"]').click();
         await sleep(150);
         const ptSelector = {
