@@ -1283,6 +1283,70 @@
         return plannerEntries;
     }
 
+    function buildPlannerNextStepHtml() {
+        if (!allStats || !Object.keys(allStats).length) return '';
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
+        const summary = buildProfileSummary(allStats, allChoices);
+        const narrative = (allChoices ?? []).filter(choice => choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text));
+        const profile = buildPlayerProfile({ summary, stats: allStats, narrativeChoices: narrative });
+        const saveEpisodes = (allChoices ?? []).map(choice => Number(choice.episode) || 0);
+        const maxSaveEpisode = Math.max(0, ...saveEpisodes);
+        const axisByKey = Object.fromEntries(profile.axes.map(axis => [axis.key, axis]));
+        const filterButton = (episode, query = '') => {
+            const allowed = spoilerGuardEpisode === 'all' || episode <= spoilerGuardEpisode;
+            if (!allowed) {
+                return `<span class="planner-next-locked">${escapeHtml(L(`raise spoiler guard to EP ${episode}`, `aumente o spoiler guard até EP ${episode}`))}</span>`;
+            }
+            return `<button type="button" class="btn-mini planner-next-btn" data-planner-episode="${episode}" data-planner-query="${escapeHtml(query)}">${escapeHtml(L('Filter', 'Filtrar'))}</button>`;
+        };
+        const signalRows = axisKey => {
+            const missing = NEXT_STEP_SIGNALS.filter(signal => signal.axis === axisKey && allStats[signal.key] == null);
+            const future = missing.filter(signal => signal.episode > maxSaveEpisode);
+            const past = missing.filter(signal => signal.episode <= maxSaveEpisode && signal.episode > 0);
+            const rows = future.map(signal => `<li class="planner-next-action">
+                <span class="planner-next-ep">EP ${signal.episode}</span>
+                <span class="planner-next-text">${escapeHtml(pt ? signal.pt : signal.en)}</span>
+                ${filterButton(signal.episode, signal.query)}
+            </li>`);
+            if (past.length) {
+                const list = past.map(signal => `EP ${signal.episode} · ${pt ? signal.shortPt : signal.shortEn}`).join(' · ');
+                rows.push(`<li class="planner-next-missed">${escapeHtml(L(`Not recorded earlier in this run (replay only): ${list}`, `Não registrado antes nesta run (só em replay): ${list}`))}</li>`);
+            }
+            return rows;
+        };
+        const groups = [];
+        const eiRows = signalRows('EI');
+        if (eiRows.length) {
+            groups.push(`<li class="planner-next-group"><span class="planner-next-axis">E/I</span><div class="planner-next-body"><strong>${escapeHtml(L('Team trust — squad vs solo', 'Confiança na equipe — time vs solo'))}</strong><ul class="planner-next-actions">${eiRows.join('')}</ul></div></li>`);
+        }
+        const sn = axisByKey.SN;
+        if (sn.side === '?' || sn.provisional) {
+            groups.push(`<li class="planner-next-group"><span class="planner-next-axis">S/N</span><div class="planner-next-body"><strong>${escapeHtml(L('Crowd vs contrarian', 'Maioria vs contrário'))}</strong><ul class="planner-next-actions"><li class="planner-next-action"><span class="planner-next-text">${escapeHtml(L(`Rated dialogue choices are what count here — ${sn.ratedNeeded} more rated pick${sn.ratedNeeded === 1 ? '' : 's'} to lock the tendency.`, `Aqui contam escolhas de diálogo avaliadas — faltam ${sn.ratedNeeded} ${sn.ratedNeeded === 1 ? 'escolha avaliada' : 'escolhas avaliadas'} para fechar a tendência.`))}</span></li></ul></div></li>`);
+        }
+        const tf = axisByKey.TF;
+        if (tf.tied || tf.side === '?') {
+            const tfText = tf.tied
+                ? L(`Hero ${tf.hero} and Antihero ${tf.antihero} are tied. One alignment point breaks it; Shroud's EP 8 fate also settles T vs F.`, `Herói ${tf.hero} e Anti-herói ${tf.antihero} estão empatados. Um ponto de alinhamento desempata; o destino do Shroud no EP 8 também decide T vs F.`)
+                : L('Hero/Antihero counters and Shroud outcome are not in this save. Alignment choices and the EP 8 finale settle T vs F.', 'Contadores de Herói/Anti-herói e o destino do Shroud não estão neste save. Escolhas de alinhamento e o final do EP 8 decidem T vs F.');
+            groups.push(`<li class="planner-next-group"><span class="planner-next-axis">T/F</span><div class="planner-next-body"><strong>${escapeHtml(L('Pragmatic vs compassionate', 'Pragmático vs compassivo'))}</strong><ul class="planner-next-actions"><li class="planner-next-action"><span class="planner-next-ep">EP 8</span><span class="planner-next-text">${escapeHtml(tfText)}</span>${filterButton(8, '')}</li></ul></div></li>`);
+        }
+        const jpRows = signalRows('JP');
+        if (jpRows.length) {
+            groups.push(`<li class="planner-next-group"><span class="planner-next-axis">J/P</span><div class="planner-next-body"><strong>${escapeHtml(L('Impulse under pressure — measured vs impulsive', 'Impulso sob pressão — medido vs impulsivo'))}</strong><ul class="planner-next-actions">${jpRows.join('')}</ul></div></li>`);
+        }
+        if (!groups.length) return '';
+        const epLabel = maxSaveEpisode ? L(`save through EP ${maxSaveEpisode}`, `save até o EP ${maxSaveEpisode}`) : L('no episode data', 'sem dados de episódio');
+        return `<div class="planner-next-step" id="plannerNextStep">
+            <div class="planner-next-head">
+                <strong>${escapeHtml(L('Next step for this run', 'Próximo passo da run'))}</strong>
+                <span>${escapeHtml(L(`${epLabel} · ${profile.knownAxes}/4 persona axes detected`, `${epLabel} · ${profile.knownAxes}/4 eixos de persona detectados`))}</span>
+            </div>
+            <ul class="planner-next-groups">${groups.join('')}</ul>
+            <div class="planner-next-foot">${escapeHtml(L('Filter buttons jump straight to the matching planner options. Spoiler guard limits stay respected.', 'Os botões de filtro pulam direto para as opções correspondentes do planejador. Os limites do spoiler guard são respeitados.'))}</div>
+        </div>`;
+    }
+
     function renderChoicePlanner() {
         if (!choicesList) return;
         const pt = uiLanguage === 'pt-BR';
@@ -1328,6 +1392,7 @@
         html += `<div class="choice-planner-intro"><strong>${pt ? 'Choice planner' : 'Choice planner'}</strong> — ${pt
             ? 'todas as opções do catálogo, marcando as que já aparecem no save. Use a busca, filtros de episódio/falante e o spoiler guard.'
             : 'every catalog option, with options already present in this save marked. Use search, episode/speaker filters, and the spoiler guard.'}</div>`;
+        html += buildPlannerNextStepHtml();
         for (const episode of episodes) {
             const items = byEpisode.get(episode);
             const pickedCount = items.filter(isPicked).length;
@@ -1369,6 +1434,20 @@
         html += '</div>';
         choicesList.innerHTML = html;
     }
+
+    choicesList?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-planner-episode]');
+        if (!btn) return;
+        const episode = Number(btn.dataset.plannerEpisode);
+        if (!Number.isFinite(episode)) return;
+        if (spoilerGuardEpisode !== 'all' && episode > spoilerGuardEpisode) return;
+        selectedChoiceEpisode = episode;
+        if (choiceSearch) choiceSearch.value = btn.dataset.plannerQuery || '';
+        if (choiceSpeakerFilter) choiceSpeakerFilter.value = 'all';
+        renderChoiceEpisodeFilters();
+        renderChoicesList();
+        choicesList.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    });
 
     choiceEpisodeFilters?.addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-episode]');
@@ -1424,6 +1503,20 @@
         { key: 'BV_Save ZTeamer', isDone: v => v === 1, label: 'Welcomed the Z-Teamer back', against: 'Left the Z-Teamer to authorities' },
         { key: 'BV_Blamed Visi', isDone: v => v === 0, label: 'Covered for Visi', against: 'Reported Invisigal' },
         { key: 'BV_102 Fist Bump Royd', isDone: v => v === 1, label: 'Fist-bumped Royd', against: 'Left Royd hanging' },
+    ];
+
+    // Save-flag checkpoints mapped to planner episodes/options for the run guidance.
+    const NEXT_STEP_SIGNALS = [
+        { key: 'BV_Dropped Him', axis: 'JP', episode: 1, query: 'Let Him Drop', en: '[Let Him Drop] — let the goon fall or pull him back up', pt: '[Let Him Drop] — deixar o capanga cair ou puxá-lo de volta', shortEn: 'goon drop', shortPt: 'capanga' },
+        { key: 'BV_Attack Reporter', axis: 'JP', episode: 1, query: '', en: 'Press conference — lash out at the reporter or keep your cool', pt: 'Coletiva — partir para cima do repórter ou manter a calma', shortEn: 'press conference', shortPt: 'coletiva' },
+        { key: 'BV_Threw Water', axis: 'JP', episode: 1, query: 'Water', en: 'Flambae fire scene — escalate or extinguish it', pt: 'Cena do fogo no Flambae — escalar ou apagar', shortEn: 'Flambae fire', shortPt: 'fogo no Flambae' },
+        { key: 'BV_102 Fist Bump Royd', axis: 'EI', episode: 2, query: 'Bro Fist', en: '[Bro Fist] vs [Do Not Bro Fist] with Royd', pt: '[Bro Fist] vs [Do Not Bro Fist] com o Royd', shortEn: 'Royd fist bump', shortPt: 'soquinho no Royd' },
+        { key: 'BV_Blamed Visi', axis: 'EI', episode: 2, query: '', en: 'Press scene — cover for Visi or report Invisigal', pt: 'Cena da imprensa — cobrir a Visi ou entregar a Invisigal', shortEn: 'cover for Visi', shortPt: 'cobrir a Visi' },
+        { key: 'BV_Told Team Robert', axis: 'EI', episode: 5, query: '', en: 'Identity scene — reveal the truth to the Z-Team or keep the mask', pt: 'Cena da identidade — revelar a verdade ao Z-Team ou manter a máscara', shortEn: 'identity reveal', shortPt: 'revelar identidade' },
+        { key: 'BV_Untie Invisigal', axis: 'EI', episode: 8, query: 'Untie Her', en: '[Untie Her] vs [Go It Alone] — trust Invisigal', pt: '[Untie Her] vs [Go It Alone] — confiar na Invisigal', shortEn: 'trust Invisigal', shortPt: 'confiar na Invisigal' },
+        { key: 'BV_Save ZTeamer', axis: 'EI', episode: 8, query: '', en: 'Z-Teamer fate — defend them or hand them to the authorities', pt: 'Destino do Z-Teamer — defender ou entregar às autoridades', shortEn: 'Z-Teamer fate', shortPt: 'destino do Z-Teamer' },
+        { key: 'BV_Glassed him', axis: 'JP', episode: 7, query: 'Glass Him', en: '[Glass Him] vs [Let It Go] at the bar', pt: '[Glass Him] vs [Let It Go] no bar', shortEn: 'bar glass', shortPt: 'copo no bar' },
+        { key: 'BV_Robert Killed Shroud', axis: 'JP', episode: 8, query: '', en: '[Kill Him] vs [Spare Him] — Shroud finale (also breaks the T/F tie)', pt: '[Kill Him] vs [Spare Him] — final do Shroud (também desempata T/F)', shortEn: 'Shroud finale', shortPt: 'final do Shroud' },
     ];
 
     function evaluateChecks(stats, checks) {

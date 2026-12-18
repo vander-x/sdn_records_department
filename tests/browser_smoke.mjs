@@ -123,17 +123,17 @@ const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdn-browser-smoke-'));
 const chrome = spawn(chromePath, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
     '--no-first-run', '--no-default-browser-check', '--window-size=1440,1000',
-    `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profileDir}`, permalink,
+    `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profileDir}`, 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'pipe'] });
 let chromeStderr = '';
 chrome.stderr.on('data', chunk => { chromeStderr += chunk.toString().slice(-4000); });
 chrome.on('exit', code => { if (code != null && code !== 0) chromeStderr += `\n[chrome exited with code ${code}]`; });
 
 async function getTarget() {
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 160; i++) {
         try {
             const list = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
-            const page = list.find(item => item.type === 'page' && item.url.includes(`127.0.0.1:${port}`));
+            const page = list.find(item => item.type === 'page');
             if (page) return page;
         } catch {}
         await sleep(150);
