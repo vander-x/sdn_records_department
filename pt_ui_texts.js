@@ -192,6 +192,15 @@ export const pt_ui_texts = {
     "Impulsive": "Impulsivo",
     "Unclassified": "Sem classificação",
     "Not enough save data for HR to finish the assessment. A few more choices should do it.": "Dados insuficientes no save para o RH terminar a avaliação. Mais algumas escolhas devem resolver.",
+    "Partial read": "Leitura parcial",
+    "Open dossier": "Dossiê em aberto",
+    "No axes detected in this save yet — the notes below show where each signal appears.": "Nenhum eixo detectado neste save ainda — as notas abaixo mostram onde cada sinal aparece.",
+    "Team trust checks are not present in this save.": "Checagens de confiança da equipe ainda não aparecem neste save.",
+    "Not enough rated choices to compare against their scene averages.": "Escolhas avaliadas insuficientes para comparar com as médias da cena.",
+    "Hero/Antihero counters and the Shroud outcome are not present in this save.": "Contadores de Herói/Anti-herói e o destino do Shroud não estão presentes neste save.",
+    "Impulse-under-pressure checks are not present in this save.": "Checagens de impulso sob pressão não estão presentes neste save.",
+    "Killed Shroud (no alignment counters found).": "Matou Shroud (sem contadores de alinhamento).",
+    "Spared Shroud (no alignment counters found).": "Poupou Shroud (sem contadores de alinhamento).",
     "Fan-made gameplay read inspired by MBTI — not a psychological assessment or clinical MBTI. The axes describe how this save plays, not who you are.": "Leitura de jogo feita por fã, inspirada em MBTI — não é avaliação psicológica nem MBTI clínico. Os eixos descrevem como este save joga, não quem você é.",
     "The Dispatcher": "O Despachante",
     "Ships every form on time and has a contingency plan for the contingency plan.": "Entrega todo formulário no prazo e tem um plano B para o plano B.",
@@ -329,6 +338,8 @@ export const pt_ui_texts = {
 };
 
 export const pt_ui_patterns = [
+    [/^(\d+) of 4 axes detected\. Unresolved axes show a tendency or what unlocks them\.$/, '$1 de 4 eixos detectados. Eixos em aberto mostram uma tendência ou o que os destrava.'],
+    [/^Hero (\d+) \/ Antihero (\d+) \(tied — Shroud outcome missing\)\.$/, 'Herói $1 / Anti-herói $2 (empatados — destino do Shroud ausente).'],
     [/^(\d+) career$/, '$1 carreira'],
     [/^♥ (\d+) romantic → Interpersonal$/, '♥ $1 românticos → Interpessoal'],
     [/^Episode (\d+)$/, 'Episódio $1'],

@@ -20,6 +20,11 @@ const ARCHETYPES = {
     ENTP: ['The Debater', 'Will argue with both sides of a dialogue wheel.'],
 };
 
+const TRUST_CHECK_TOTAL = 5;
+const IMPULSE_CHECK_TOTAL = 5;
+const MIN_RATED_PICKS = 3;
+const MIN_BEHAVIOR_CHECKS = 3;
+
 const clampPct = value => Math.max(0, Math.min(100, Math.round(value)));
 
 function marginConfidence(percent) {
@@ -30,6 +35,8 @@ function marginConfidence(percent) {
  * Fan-made, gameplay-only MBTI-inspired readout.
  * Every axis names the actual save signal it measures; the 4-letter code is
  * decorative shorthand, not a psychological assessment.
+ * Partial saves get tendencies, progress counts and what still unlocks each
+ * axis instead of a dead-end "unclassified" state.
  */
 export function buildPlayerProfile({ summary, stats = {}, narrativeChoices = [] } = {}) {
     const behavior = summary?.behavior ?? {};
@@ -45,13 +52,17 @@ export function buildPlayerProfile({ summary, stats = {}, narrativeChoices = [] 
     let eiSide = '?';
     let eiLeftPct = 50;
     let eiEvidence = 'Team trust checks are not present in this save.';
-    let eiSample = 'no checks';
+    let eiSample = `0/${TRUST_CHECK_TOTAL} trust checks`;
     let eiConfidence = 'unknown';
+    let eiProvisional = false;
+    let eiChecksSeen = 0;
     if (trust.total > 0) {
+        eiChecksSeen = trust.total;
         eiLeftPct = clampPct(trust.percent ?? 0);
         eiSide = eiLeftPct >= 50 ? 'E' : 'I';
-        eiConfidence = marginConfidence(eiLeftPct);
-        eiSample = `${trust.total} trust checks`;
+        eiProvisional = trust.total < MIN_BEHAVIOR_CHECKS;
+        eiConfidence = eiProvisional ? 'thin' : marginConfidence(eiLeftPct);
+        eiSample = `${trust.total}/${TRUST_CHECK_TOTAL} trust checks`;
         eiEvidence = `Team trust: ${trust.done.length}/${trust.total} positive signals (${trust.label}).`;
     }
 
@@ -64,10 +75,12 @@ export function buildPlayerProfile({ summary, stats = {}, narrativeChoices = [] 
     let snSide = '?';
     let snLeftPct = 50;
     let snEvidence = 'Not enough rated choices to compare against their scene averages.';
-    let snSample = 'no rated picks';
+    let snSample = '0 rated picks';
     let snConfidence = 'unknown';
+    let snProvisional = false;
     let avgPick = null;
     let avgNodePick = null;
+    let snRatio = null;
     const validRated = [];
     for (const choice of ratedChoices) {
         const optionPercents = (choice_node_catalog[choice.node]?.options ?? [])
@@ -78,16 +91,18 @@ export function buildPlayerProfile({ summary, stats = {}, narrativeChoices = [] 
         if (nodeAvg <= 0) continue;
         validRated.push({ chosen: choice.globalStats.percent, nodeAvg, ratio: choice.globalStats.percent / nodeAvg });
     }
-    if (validRated.length >= 3) {
+    if (validRated.length >= 1) {
         const n = validRated.length;
         const avgRatio = validRated.reduce((sum, item) => sum + item.ratio, 0) / n;
         const chosenAvg = validRated.reduce((sum, item) => sum + item.chosen, 0) / n;
         const nodeAvg = validRated.reduce((sum, item) => sum + item.nodeAvg, 0) / n;
         avgPick = Math.round(chosenAvg);
         avgNodePick = Math.round(nodeAvg);
+        snRatio = avgRatio;
         snSide = avgRatio >= 1 ? 'S' : 'N';
         snLeftPct = clampPct((avgRatio / 2) * 100);
-        snConfidence = Math.abs(avgRatio - 1) <= 0.1 ? 'thin' : 'ok';
+        snProvisional = n < MIN_RATED_PICKS;
+        snConfidence = snProvisional || Math.abs(avgRatio - 1) <= 0.1 ? 'thin' : 'ok';
         snSample = `${n} rated picks`;
         snEvidence = `Avg pick ${avgPick}% vs ${avgNodePick}% scene average (${avgRatio.toFixed(2)}× across ${n} choices).`;
     }
@@ -98,11 +113,17 @@ export function buildPlayerProfile({ summary, stats = {}, narrativeChoices = [] 
     let tfSide = '?';
     let tfLeftPct = 50;
     let tfEvidence = 'Hero/Antihero counters and the Shroud outcome are not present in this save.';
-    let tfSample = 'no alignment data';
+    let tfSample = '0 alignment pts';
     let tfConfidence = 'unknown';
+    let tfTied = false;
+    let tfHasFinale = false;
+    let tfHero = hero;
+    let tfAnti = anti;
     if (hero != null || anti != null) {
         const h = hero ?? 0;
         const a = anti ?? 0;
+        tfHero = h;
+        tfAnti = a;
         if (h + a > 0) {
             tfLeftPct = clampPct((a / (h + a)) * 100);
             tfConfidence = marginConfidence(tfLeftPct);
@@ -110,14 +131,19 @@ export function buildPlayerProfile({ summary, stats = {}, narrativeChoices = [] 
             else if (h > a) tfSide = 'F';
             else if (killedShroud === 1) tfSide = 'T';
             else if (killedShroud === 0) tfSide = 'F';
+            else tfTied = true;
         }
         const shroudText = killedShroud === 1 ? 'Killed Shroud' : killedShroud === 0 ? 'Spared Shroud' : null;
+        tfHasFinale = Boolean(shroudText);
         tfSample = `${h + a} alignment pts${shroudText ? ' + finale' : ''}`;
-        tfEvidence = `Hero ${hero ?? '—'} / Antihero ${anti ?? '—'}${shroudText ? ` · ${shroudText}` : ''}.`;
+        tfEvidence = tfTied
+            ? `Hero ${h} / Antihero ${a} (tied — Shroud outcome missing).`
+            : `Hero ${hero ?? '—'} / Antihero ${anti ?? '—'}${shroudText ? ` · ${shroudText}` : ''}.`;
     } else if (killedShroud === 1 || killedShroud === 0) {
         tfSide = killedShroud === 1 ? 'T' : 'F';
         tfLeftPct = killedShroud === 1 ? 75 : 25;
         tfConfidence = 'ok';
+        tfHasFinale = true;
         tfSample = 'finale choice';
         tfEvidence = killedShroud === 1 ? 'Killed Shroud (no alignment counters found).' : 'Spared Shroud (no alignment counters found).';
     }
@@ -126,14 +152,18 @@ export function buildPlayerProfile({ summary, stats = {}, narrativeChoices = [] 
     let jpSide = '?';
     let jpLeftPct = 50;
     let jpEvidence = 'Impulse-under-pressure checks are not present in this save.';
-    let jpSample = 'no checks';
+    let jpSample = `0/${IMPULSE_CHECK_TOTAL} impulse checks`;
     let jpConfidence = 'unknown';
+    let jpProvisional = false;
+    let jpChecksSeen = 0;
     if (impulse.total > 0) {
+        jpChecksSeen = impulse.total;
         const impulsePct = clampPct(impulse.percent ?? 0);
         jpSide = impulsePct >= 50 ? 'P' : 'J';
         jpLeftPct = clampPct(100 - impulsePct);
-        jpConfidence = marginConfidence(impulsePct);
-        jpSample = `${impulse.total} impulse checks`;
+        jpProvisional = impulse.total < MIN_BEHAVIOR_CHECKS;
+        jpConfidence = jpProvisional ? 'thin' : marginConfidence(impulsePct);
+        jpSample = `${impulse.total}/${IMPULSE_CHECK_TOTAL} impulse checks`;
         jpEvidence = `Impulse under pressure: ${impulse.done.length}/${impulse.total} hot-headed calls (${impulse.label}).`;
     }
 
@@ -142,41 +172,75 @@ export function buildPlayerProfile({ summary, stats = {}, narrativeChoices = [] 
             key: 'EI', title: 'Squad vs solo', left: 'E', right: 'I',
             leftLabel: 'Squad mode', rightLabel: 'Solo operator',
             side: eiSide, leftPct: eiLeftPct, evidence: eiEvidence,
-            sample: eiSample, confidence: eiConfidence,
+            sample: eiSample, confidence: eiConfidence, provisional: eiProvisional,
+            checksSeen: eiChecksSeen, checksTotal: TRUST_CHECK_TOTAL,
+            doneCount: trust.total > 0 ? trust.done.length : 0, label: trust.label ?? null,
         },
         {
             key: 'SN', title: 'Crowd vs contrarian', left: 'S', right: 'N',
             leftLabel: 'Crowd-aligned', rightLabel: 'Contrarian',
             side: snSide, leftPct: snLeftPct, evidence: snEvidence,
-            sample: snSample, confidence: snConfidence,
+            sample: snSample, confidence: snConfidence, provisional: snProvisional,
+            ratedPicks: validRated.length, ratedNeeded: Math.max(0, MIN_RATED_PICKS - validRated.length),
+            avgPick, avgNodePick, avgRatio: snRatio,
         },
         {
             key: 'TF', title: 'Pragmatic vs compassionate', left: 'T', right: 'F',
             leftLabel: 'Pragmatic', rightLabel: 'Compassionate',
             side: tfSide, leftPct: tfLeftPct, evidence: tfEvidence,
-            sample: tfSample, confidence: tfConfidence,
+            sample: tfSample, confidence: tfConfidence, provisional: false,
+            tied: tfTied, hero: tfHero, antihero: tfAnti, hasFinale: tfHasFinale,
+            hasAlignment: hero != null || anti != null, finale: killedShroud,
         },
         {
             key: 'JP', title: 'Measured vs impulsive', left: 'J', right: 'P',
             leftLabel: 'Measured', rightLabel: 'Impulsive',
             side: jpSide, leftPct: jpLeftPct, evidence: jpEvidence,
-            sample: jpSample, confidence: jpConfidence,
+            sample: jpSample, confidence: jpConfidence, provisional: jpProvisional,
+            checksSeen: jpChecksSeen, checksTotal: IMPULSE_CHECK_TOTAL,
+            doneCount: impulse.total > 0 ? impulse.done.length : 0, label: impulse.label ?? null,
         },
     ];
 
     const code = axes.map(axis => axis.side).join('');
-    const hasUnknown = code.includes('?');
-    const archetype = hasUnknown
-        ? { name: 'Unclassified', tagline: 'Not enough save data for HR to finish the assessment. A few more choices should do it.' }
-        : { name: ARCHETYPES[code]?.[0] ?? 'The Mystery', tagline: ARCHETYPES[code]?.[1] ?? 'HR has questions.' };
     const knownAxes = axes.filter(axis => axis.side !== '?').length;
+    const hasUnknown = knownAxes < 4;
+    const optionSets = axes.map(axis => axis.side === '?' ? [axis.left, axis.right] : [axis.side]);
+    const possibleCodes = optionSets.reduce(
+        (codes, options) => codes.flatMap(prefix => options.map(letter => prefix + letter)),
+        ['']
+    );
+    const candidateArchetypes = possibleCodes.map(candidate => ({
+        code: candidate,
+        name: ARCHETYPES[candidate]?.[0] ?? 'The Mystery',
+    }));
+    let archetype;
+    if (!hasUnknown) {
+        archetype = {
+            name: ARCHETYPES[code]?.[0] ?? 'The Mystery',
+            tagline: ARCHETYPES[code]?.[1] ?? 'HR has questions.',
+        };
+    } else if (knownAxes === 0) {
+        archetype = {
+            name: 'Open dossier',
+            tagline: 'No axes detected in this save yet — the notes below show where each signal appears.',
+        };
+    } else {
+        archetype = {
+            name: 'Partial read',
+            tagline: `${knownAxes} of 4 axes detected. Unresolved axes show a tendency or what unlocks them.`,
+        };
+    }
 
     return {
         code,
-        displayCode: axes.map(axis => axis.side).join(' '),
+        displayCode: axes.map(axis => axis.side === '?' ? '·' : axis.side).join(''),
         hasUnknown,
+        partial: hasUnknown,
         knownAxes,
         archetype,
+        candidateArchetypes,
+        possibleCodes,
         axes,
         avgPick,
         avgNodePick,

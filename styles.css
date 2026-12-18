@@ -3624,6 +3624,70 @@ body { font-size: 15px; }
     letter-spacing: 0.07em;
     text-transform: uppercase;
 }
+.player-profile-coverage {
+    margin-top: 6px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: #fffdf6;
+    opacity: 0.85;
+}
+.player-profile-candidates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 12px;
+    padding: 8px 10px;
+    border: 1.5px dashed #17110a;
+    background: #fffdf6;
+}
+.player-profile-candidates-label {
+    margin-right: 4px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: #6c5127;
+}
+.player-candidate {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 11px;
+}
+.player-candidate strong { color: #17110a; }
+.player-candidate em {
+    font-style: normal;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: #6b5a3e;
+}
+.player-candidate-more { font-size: 10px; color: #6b5a3e; }
+.player-profile-run-notes {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed #c9b78f;
+}
+.player-profile-run-title {
+    margin-bottom: 4px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6c5127;
+}
+.player-profile-run-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding-left: 18px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: #3f3018;
+}
 .player-profile-axes { display: flex; flex-direction: column; gap: 10px; }
 .player-axis { padding-top: 9px; border-top: 1px dashed #c9b78f; }
 .player-axis:first-child { padding-top: 0; border-top: 0; }

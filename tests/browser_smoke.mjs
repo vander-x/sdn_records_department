@@ -149,9 +149,14 @@ try {
     let nextId = 0;
     const pending = new Map();
     const exceptions = [];
+    let loadEventResolve = null;
     ws.onmessage = event => {
         const msg = JSON.parse(event.data);
         if (msg.method === 'Runtime.exceptionThrown') exceptions.push(msg.params.exceptionDetails.text);
+        if (msg.method === 'Page.loadEventFired' && loadEventResolve) {
+            loadEventResolve();
+            loadEventResolve = null;
+        }
         if (msg.id && pending.has(msg.id)) {
             const { resolve, reject } = pending.get(msg.id);
             pending.delete(msg.id);
@@ -170,7 +175,13 @@ try {
     };
     await send('Runtime.enable');
     await send('Page.enable');
-    await sleep(900);
+    const loaded = new Promise(resolve => {
+        loadEventResolve = resolve;
+        setTimeout(resolve, 5000);
+    });
+    await send('Page.navigate', { url: permalink });
+    await loaded;
+    await sleep(500);
 
     const state = JSON.parse(await evalJs(`(async () => {
         const sleep = ms => new Promise(r => setTimeout(r, ms));

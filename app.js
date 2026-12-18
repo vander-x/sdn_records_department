@@ -424,7 +424,9 @@
         const mentor = numberOrNull(stats['NV_RobertMentorCounter']);
         const sweet = numberOrNull(stats['NV_SweetExitCounter']);
         const relationship = relationshipStatus(stats) ?? 'Unknown';
-        const visiGood = visiGoodFinal(stats);
+        const runComplete = numberOrNull(stats['BV_Robert Killed Shroud']) != null;
+        const hasVisiOverride = numberOrNull(stats['BV_Visi_Good_Override']) === 1 || numberOrNull(stats['BV_Visi_Bad_Override']) === 1;
+        const visiGood = runComplete || hasVisiOverride ? visiGoodFinal(stats) : null;
         const visiLabel = visiGood == null ? 'Unknown' : visiGood ? 'Hero path' : 'Villain path';
         const narrativeChoices = allChoices.filter(choice => choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text));
         const rarest = getRarestChoices(allChoices)[0];
@@ -1467,6 +1469,8 @@
             .filter(item => item.category === 'romantic')
             .map(item => ({ episode: item.episode, title: item.title }));
         const visiOutcome = milestones.find(item => item.statKey === 'CON_VisiHero')?.title ?? null;
+        const runComplete = numberOrNull(stats['BV_Robert Killed Shroud']) != null;
+        const visiGood = visiOutcome != null || runComplete ? visiGoodFinal(stats) : null;
 
         const impulseRaw = evaluateChecks(stats, IMPULSE_CHECKS);
         let impulseLabel = 'Unknown';
@@ -1569,12 +1573,13 @@
                 thresholdHero: HERO_ENDING_THRESHOLD,
                 thresholdAntihero: ANTIHERO_ENDING_THRESHOLD,
             },
+            runComplete,
             mentor: { score: mentor, threshold: MENTOR_HERO_THRESHOLD, meetsThreshold: mentor == null ? null : mentor >= MENTOR_HERO_THRESHOLD },
             sweetExit: { score: sweet, threshold: SWEET_EXIT_THRESHOLD, meetsThreshold: sweet == null ? null : sweet >= SWEET_EXIT_THRESHOLD },
             relationship,
             romanceSignals,
             visiOutcome,
-            visiGood: visiGoodFinal(stats),
+            visiGood,
             behavior: { impulse, trust },
             team: {
                 newHire: waterboy == null ? null : (waterboy ? 'Waterboy' : 'Phenomaman'),
@@ -1628,11 +1633,17 @@
         if (alignment.key === 'unknown' || alignment.heroShare == null) {
             lines.push('O RH não achou seus contadores de Herói/Anti-herói. Vamos interpretar isso como mistério.');
         } else if (alignment.key === 'true-hero') {
-            lines.push(`Herói ${hero}, Anti-herói ${anti}. Final Herói de verdade. Você leu o manual. O RH tem preocupações, mas continua encantado.`);
+            lines.push(summary.runComplete
+                ? `Herói ${hero}, Anti-herói ${anti}. Final Herói de verdade. Você leu o manual. O RH tem preocupações, mas continua encantado.`
+                : `Herói ${hero}, Anti-herói ${anti}. Meta de Herói atingida — tendência atual: Herói de verdade. O arquivo do final ainda está aberto.`);
         } else if (alignment.key === 'antihero') {
-            lines.push(`Herói ${hero}, Anti-herói ${anti}. Final Anti-herói: nem sempre no caminho mais moral, mas no geral com boas intenções. O RH tem anotações e um grupo de mensagens.`);
+            lines.push(summary.runComplete
+                ? `Herói ${hero}, Anti-herói ${anti}. Final Anti-herói: nem sempre no caminho mais moral, mas no geral com boas intenções. O RH tem anotações e um grupo de mensagens.`
+                : `Herói ${hero}, Anti-herói ${anti}. Meta de Anti-herói atingida — tendência atual: Anti-herói. O arquivo do final ainda está aberto.`);
         } else {
-            lines.push(`Herói ${hero}, Anti-herói ${anti}. Final Homem comum. Você deixou todo mundo adivinhando, inclusive a tela de final.`);
+            lines.push(summary.runComplete
+                ? `Herói ${hero}, Anti-herói ${anti}. Final Homem comum. Você deixou todo mundo adivinhando, inclusive a tela de final.`
+                : `Herói ${hero}, Anti-herói ${anti}. Tendência atual: Homem comum — as duas metas de 20 ainda estão abertas. O arquivo do final ainda não fechou.`);
         }
         if (mentor.score != null) {
             const gateMet = mentor.score >= mentor.threshold;
@@ -1686,11 +1697,17 @@
         if (alignment.key === 'unknown' || alignment.heroShare == null) {
             lines.push('HR could not locate your Hero/Antihero counters. We are choosing to interpret that as mysterious.');
         } else if (alignment.key === 'true-hero') {
-            lines.push(`Hero ${hero}, Antihero ${anti}. True Hero ending. You actually read the handbook. HR has concerns, but remains charmed.`);
+            lines.push(summary.runComplete
+                ? `Hero ${hero}, Antihero ${anti}. True Hero ending. You actually read the handbook. HR has concerns, but remains charmed.`
+                : `Hero ${hero}, Antihero ${anti}. Hero gate reached — current lean: True Hero. The finale file is still open.`);
         } else if (alignment.key === 'antihero') {
-            lines.push(`Hero ${hero}, Antihero ${anti}. Antihero ending: didn't always take the moral high ground, but mostly meant well. HR has notes and a group chat.`);
+            lines.push(summary.runComplete
+                ? `Hero ${hero}, Antihero ${anti}. Antihero ending: didn't always take the moral high ground, but mostly meant well. HR has notes and a group chat.`
+                : `Hero ${hero}, Antihero ${anti}. Antihero gate reached — current lean: Antihero. The finale file is still open.`);
         } else {
-            lines.push(`Hero ${hero}, Antihero ${anti}. Everyman ending. You kept everyone guessing, including the ending screen.`);
+            lines.push(summary.runComplete
+                ? `Hero ${hero}, Antihero ${anti}. Everyman ending. You kept everyone guessing, including the ending screen.`
+                : `Hero ${hero}, Antihero ${anti}. Current lean: Everyman — both 20-point gates are still open. The finale file is still open.`);
         }
         if (mentor.score != null) {
             const gateMet = mentor.score >= mentor.threshold;
@@ -1818,39 +1835,181 @@
     }
 
     function renderPlayerProfileCard(summary, stats, choices) {
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
         const narrativeChoices = (choices ?? []).filter(choice =>
             choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text)
         );
         const profile = buildPlayerProfile({ summary, stats, narrativeChoices });
+        const tr = text => pt ? translateCoreText(text) : text;
         const axesHtml = profile.axes.map(axis => {
             const sideClass = side => axis.side === side ? ' is-chosen' : '';
-            const confidence = axis.confidence === 'thin'
-                ? 'thin margin'
-                : axis.confidence === 'unknown' ? 'no data' : 'clearer';
+            let evidence;
+            if (axis.key === 'EI') {
+                evidence = axis.side === '?'
+                    ? L('Team trust checks are not present in this save.', 'Checagens de confiança da equipe ainda não aparecem neste save.')
+                    : L(
+                        `Team trust: ${axis.doneCount}/${axis.checksSeen} positive signals (${tr(axis.label)}).`,
+                        `Confiança na equipe: ${axis.doneCount}/${axis.checksSeen} sinais positivos (${tr(axis.label)}).`
+                    );
+            } else if (axis.key === 'SN') {
+                evidence = axis.avgRatio == null
+                    ? L('Not enough rated choices to compare against their scene averages.', 'Escolhas avaliadas insuficientes para comparar com as médias da cena.')
+                    : L(
+                        `Avg pick ${axis.avgPick}% vs ${axis.avgNodePick}% scene average (${axis.avgRatio.toFixed(2)}× across ${axis.ratedPicks} choices).`,
+                        `Média de escolha ${axis.avgPick}% vs ${axis.avgNodePick}% da média da cena (${axis.avgRatio.toFixed(2)}× em ${axis.ratedPicks} escolhas).`
+                    );
+            } else if (axis.key === 'TF') {
+                if (axis.tied) {
+                    evidence = L(
+                        `Hero ${axis.hero} / Antihero ${axis.antihero} (tied — Shroud outcome missing).`,
+                        `Herói ${axis.hero} / Anti-herói ${axis.antihero} (empatados — destino do Shroud ausente).`
+                    );
+                } else if (axis.hasAlignment) {
+                    const shroudLabel = axis.finale === 1
+                        ? L('Killed Shroud', 'Matou Shroud')
+                        : axis.finale === 0 ? L('Spared Shroud', 'Poupou Shroud') : null;
+                    evidence = L(
+                        `Hero ${axis.hero ?? '—'} / Antihero ${axis.antihero ?? '—'}${shroudLabel ? ` · ${shroudLabel}` : ''}.`,
+                        `Herói ${axis.hero ?? '—'} / Anti-herói ${axis.antihero ?? '—'}${shroudLabel ? ` · ${shroudLabel}` : ''}.`
+                    );
+                } else if (axis.finale === 1) {
+                    evidence = L('Killed Shroud (no alignment counters found).', 'Matou Shroud (sem contadores de alinhamento).');
+                } else if (axis.finale === 0) {
+                    evidence = L('Spared Shroud (no alignment counters found).', 'Poupou Shroud (sem contadores de alinhamento).');
+                } else {
+                    evidence = L(
+                        'Hero/Antihero counters and the Shroud outcome are not present in this save.',
+                        'Contadores de Herói/Anti-herói e o destino do Shroud não estão presentes neste save.'
+                    );
+                }
+            } else {
+                evidence = axis.side === '?'
+                    ? L('Impulse-under-pressure checks are not present in this save.', 'Checagens de impulso sob pressão não estão presentes neste save.')
+                    : L(
+                        `Impulse under pressure: ${axis.doneCount}/${axis.checksSeen} hot-headed calls (${tr(axis.label)}).`,
+                        `Impulso sob pressão: ${axis.doneCount}/${axis.checksSeen} decisões explosivas (${tr(axis.label)}).`
+                    );
+            }
+            const confidence = axis.tied
+                ? L('tied', 'empatado')
+                : axis.provisional
+                    ? L('tendency', 'tendência')
+                    : axis.confidence === 'thin'
+                        ? L('thin margin', 'margem pequena')
+                        : axis.confidence === 'unknown' ? L('no data', 'sem dados') : L('clearer', 'mais claro');
+            const alignmentPts = (axis.hero ?? 0) + (axis.antihero ?? 0);
+            const sample = axis.key === 'EI'
+                ? L(`${axis.checksSeen}/${axis.checksTotal} trust checks`, `${axis.checksSeen}/${axis.checksTotal} checagens de confiança`)
+                : axis.key === 'SN'
+                    ? L(
+                        `${axis.ratedPicks} rated pick${axis.ratedPicks === 1 ? '' : 's'}`,
+                        `${axis.ratedPicks} ${axis.ratedPicks === 1 ? 'escolha avaliada' : 'escolhas avaliadas'}`
+                    )
+                    : axis.key === 'TF'
+                        ? (axis.hero == null && axis.antihero == null && axis.hasFinale
+                            ? L('finale choice', 'escolha do final')
+                            : L(
+                                `${alignmentPts} alignment pts${axis.hasFinale ? ' + finale' : ''}`,
+                                `${alignmentPts} pts de alinhamento${axis.hasFinale ? ' + final' : ''}`
+                            ))
+                        : L(`${axis.checksSeen}/${axis.checksTotal} impulse checks`, `${axis.checksSeen}/${axis.checksTotal} checagens de impulso`);
             const aria = `${axis.left} ${axis.leftLabel} versus ${axis.right} ${axis.rightLabel}: ${axis.leftPct}% toward ${axis.left}, result ${axis.side === '?' ? 'not enough data' : axis.side}`;
             return `<div class="player-axis">
                 <div class="player-axis-head">
                     <span class="player-axis-title">${escapeHtml(axis.title)}</span>
                     <span class="player-axis-side${sideClass(axis.left)}"><strong>${axis.left}</strong> ${escapeHtml(axis.leftLabel)}</span>
                     <span class="player-axis-side${sideClass(axis.right)}">${escapeHtml(axis.rightLabel)} <strong>${axis.right}</strong></span>
-                    <span class="player-axis-sample player-axis-sample--${escapeHtml(axis.confidence)}">${escapeHtml(axis.sample)} · ${escapeHtml(confidence)}</span>
+                    <span class="player-axis-sample player-axis-sample--${escapeHtml(axis.confidence)}">${escapeHtml(sample)} · ${escapeHtml(confidence)}</span>
                 </div>
                 <div class="player-axis-bar" role="img" aria-label="${escapeHtml(aria)}"><span style="width:${axis.leftPct}%"></span><i style="left:${axis.leftPct}%"></i></div>
-                <div class="player-axis-evidence">${escapeHtml(axis.evidence)}</div>
+                <div class="player-axis-evidence">${escapeHtml(evidence)}</div>
             </div>`;
         }).join('');
-        return `<article class="analysis-card analysis-card--wide player-profile-card" id="playerProfileCard">
+        const candidateHtml = profile.partial ? (() => {
+            const shown = profile.candidateArchetypes.slice(0, 4);
+            const rest = profile.candidateArchetypes.length - shown.length;
+            const count = profile.candidateArchetypes.length;
+            return `<div class="player-profile-candidates">
+                <span class="player-profile-candidates-label">${escapeHtml(L(`${count} possible archetype${count === 1 ? '' : 's'}`, `${count} arquétipos possíveis`))}</span>
+                ${shown.map(item => `<span class="player-candidate"><strong>${escapeHtml(item.name)}</strong><em>${escapeHtml(item.code)}</em></span>`).join('')}
+                ${rest > 0 ? `<span class="player-candidate-more">${escapeHtml(L(`+${rest} more`, `+${rest} outros`))}</span>` : ''}
+            </div>`;
+        })() : '';
+        const runNotes = [];
+        for (const axis of profile.axes) {
+            if (axis.key === 'EI') {
+                if (axis.side === '?') {
+                    runNotes.push(L(
+                        'Team trust (E/I): no trust checks in this save yet. Trust calls (fist bump, identity reveal, trusting Invisigal, covering for Visi) record the signal.',
+                        'Confiança na equipe (E/I): ainda sem checagens de confiança no save. Soquinho, revelar a identidade, confiar na Invisigal e cobrir a Visi registram o sinal.'
+                    ));
+                } else if (axis.checksSeen < axis.checksTotal) {
+                    const missing = axis.checksTotal - axis.checksSeen;
+                    runNotes.push(L(
+                        `${axis.checksSeen}/${axis.checksTotal} trust checks on file — ${missing} still missing; later trust calls can still move E/I.`,
+                        `${axis.checksSeen}/${axis.checksTotal} checagens de confiança no arquivo — ainda faltam ${missing}; chamadas de confiança mais à frente ainda podem mover E/I.`
+                    ));
+                }
+            } else if (axis.key === 'SN') {
+                if (axis.side === '?') {
+                    runNotes.push(L(
+                        'Crowd vs contrarian (S/N): no rated picks yet. Dialogue choices with global stats unlock this axis (needs 3).',
+                        'Maioria vs contrário (S/N): ainda sem escolhas avaliadas. Escolhas de diálogo com estatísticas globais destravam este eixo (precisa de 3).'
+                    ));
+                } else if (axis.ratedPicks < 3) {
+                    const needed = axis.ratedNeeded;
+                    runNotes.push(L(
+                        `Crowd vs contrarian (S/N): tendency from ${axis.ratedPicks} of 3 rated picks — ${needed} more rated dialogue choice${needed === 1 ? '' : 's'} locks it.`,
+                        `Maioria vs contrário (S/N): tendência com ${axis.ratedPicks} de 3 escolhas avaliadas — faltam ${needed} ${needed === 1 ? 'escolha avaliada' : 'escolhas avaliadas'} para fechar o eixo.`
+                    ));
+                }
+            } else if (axis.key === 'TF') {
+                if (axis.tied) {
+                    runNotes.push(L(
+                        `Pragmatic vs compassionate (T/F): Hero ${axis.hero} and Antihero ${axis.antihero} are tied. One point on either side breaks the tie; Shroud's Episode 8 fate also settles T vs F.`,
+                        `Pragmático vs compassivo (T/F): Herói ${axis.hero} e Anti-herói ${axis.antihero} estão empatados. Um ponto para qualquer lado desempata; o destino do Shroud no Episódio 8 também decide T vs F.`
+                    ));
+                } else if (axis.side === '?') {
+                    runNotes.push(L(
+                        'Pragmatic vs compassionate (T/F): Hero/Antihero counters and the Shroud outcome are missing from this save. Alignment choices and the Episode 8 finale settle this axis.',
+                        'Pragmático vs compassivo (T/F): contadores de Herói/Anti-herói e o destino do Shroud estão ausentes deste save. Escolhas de alinhamento e o final do Episódio 8 decidem este eixo.'
+                    ));
+                }
+            } else if (axis.key === 'JP') {
+                if (axis.side === '?') {
+                    runNotes.push(L(
+                        'Measured vs impulsive (J/P): no impulse checks on file yet. Explosive calls (goon, press conference, fire, bar, Shroud) record the signal.',
+                        'Medido vs impulsivo (J/P): ainda sem checagens de impulso no arquivo. Decisões explosivas (capanga, coletiva, fogo, bar, Shroud) registram o sinal.'
+                    ));
+                } else if (axis.checksSeen < axis.checksTotal) {
+                    const missing = axis.checksTotal - axis.checksSeen;
+                    runNotes.push(L(
+                        `${axis.checksSeen}/${axis.checksTotal} impulse checks on file — ${missing} still missing; later hot-headed calls can still move J/P.`,
+                        `${axis.checksSeen}/${axis.checksTotal} checagens de impulso no arquivo — ainda faltam ${missing}; decisões explosivas mais à frente ainda podem mover J/P.`
+                    ));
+                }
+            }
+        }
+        const runNotesHtml = runNotes.length ? `<div class="player-profile-run-notes">
+            <div class="player-profile-run-title">${escapeHtml(L('Next moves for this run', 'Próximos passos da run'))}</div>
+            <ul class="player-profile-run-list">${runNotes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
+        </div>` : '';
+        return `<article class="analysis-card analysis-card--wide player-profile-card${profile.partial ? ' player-profile-card--partial' : ''}" id="playerProfileCard">
             <div class="analysis-kicker">Player persona // MBTI-inspired (fan-made)</div>
             <div class="player-profile-grid">
                 <div class="player-profile-code">
                     <div class="player-profile-label">Playstyle read</div>
-                    <div class="player-profile-letters">${escapeHtml(profile.code)}</div>
+                    <div class="player-profile-letters">${escapeHtml(profile.displayCode)}</div>
                     <div class="player-profile-archetype">${escapeHtml(profile.archetype.name)}</div>
                     <p class="player-profile-tagline">${escapeHtml(profile.archetype.tagline)}</p>
+                    ${profile.partial ? `<div class="player-profile-coverage">${escapeHtml(L(`${profile.knownAxes}/4 axes detected`, `${profile.knownAxes}/4 eixos detectados`))}</div>` : ''}
                     <div class="player-profile-badge">Fan-made · not clinical</div>
                 </div>
                 <div class="player-profile-axes">${axesHtml}</div>
             </div>
+            ${candidateHtml}
+            ${runNotesHtml}
             <p class="player-profile-disclaimer">${escapeHtml(profile.disclaimer)}</p>
         </article>`;
     }
@@ -1974,12 +2133,42 @@
             <strong class="debrief-tile-value">${escapeHtml(value)}</strong>
             ${note ? `<span class="debrief-tile-note">${escapeHtml(note)}</span>` : ''}
         </div>`;
+        const episodes = Object.keys(summary.choices?.byEpisode ?? {});
+        const maxEpisode = Math.max(0, ...episodes.map(label => Number(String(label).replace(/\D/g, '')) || 0));
+        let openSummary = '';
+        if (!completed) {
+            const parts = [];
+            if (narrative.length) {
+                parts.push(maxEpisode
+                    ? L(`${narrative.length} choices through Episode ${maxEpisode}`, `${narrative.length} escolhas até o Episódio ${maxEpisode}`)
+                    : L(`${narrative.length} choices logged`, `${narrative.length} escolhas registradas`));
+            }
+            parts.push(L(`${profile.knownAxes}/4 persona axes detected`, `${profile.knownAxes}/4 eixos de persona detectados`));
+            if (summary.mentor.score != null) {
+                const gap = Math.max(0, summary.mentor.threshold - summary.mentor.score);
+                parts.push(L(
+                    `Mentor ${summary.mentor.score}/${summary.mentor.threshold}${gap ? ` (${gap} short)` : ''}`,
+                    `Mentor ${summary.mentor.score}/${summary.mentor.threshold}${gap ? ` (faltam ${gap})` : ''}`
+                ));
+            }
+            if (summary.sweetExit.score != null) {
+                const gap = Math.max(0, summary.sweetExit.threshold - summary.sweetExit.score);
+                parts.push(L(
+                    `Sweet Exit ${summary.sweetExit.score}/${summary.sweetExit.threshold}${gap ? ` (${gap} short)` : ''}`,
+                    `Sweet Exit ${summary.sweetExit.score}/${summary.sweetExit.threshold}${gap ? ` (faltam ${gap})` : ''}`
+                ));
+            }
+            openSummary = L(
+                `Run still open — ${parts.join(' · ')}. The debrief closes at the Episode 8 finale.`,
+                `Run em andamento — ${parts.join(' · ')}. O debrief fecha no final do Episódio 8.`
+            );
+        }
         const summaryLine = completed
             ? L(
                 `Run closed with the ${summary.alignment.label} ending${summary.relationship && summary.relationship !== 'None' ? ` and ${summary.relationship} route` : ''}. ${trophies.counts.earned} trophies confirmed from this save; ${catalog.untested} catalog options still unseen.`,
                 `Run fechada com o final ${summary.alignment.label}${summary.relationship && summary.relationship !== 'None' ? ` e rota ${summary.relationship}` : ''}. ${trophies.counts.earned} troféus confirmados neste save; ${catalog.untested} opções do catálogo ainda não vistas.`
             )
-            : L('No final Episode 8 outcome on file yet. This debrief fills in as the run progresses.', 'Nenhum desfecho final do Episódio 8 registrado ainda. Este debrief é preenchido conforme a run avança.');
+            : openSummary;
         return `<article class="analysis-card analysis-card--wide debrief-card" id="runDebriefCard">
             <div class="debrief-head">
                 <div>
@@ -1990,12 +2179,27 @@
                 <div class="debrief-stamp${completed ? ' is-closed' : ''}">${L(completed ? 'FILE CLOSED' : 'OPEN FILE', completed ? 'ARQUIVO FECHADO' : 'ARQUIVO ABERTO')}</div>
             </div>
             <div class="debrief-grid">
-                ${tile(L('Ending', 'Final'), summary.alignment.label, `Hero ${summary.alignment.hero ?? '—'} / Antihero ${summary.alignment.antihero ?? '—'}`)}
+                ${tile(
+                    completed ? L('Ending', 'Final') : L('Ending lean', 'Tendência de final'),
+                    summary.alignment.label,
+                    L(
+                        `Hero ${summary.alignment.hero ?? '—'} / Antihero ${summary.alignment.antihero ?? '—'}`,
+                        `Herói ${summary.alignment.hero ?? '—'} / Anti-herói ${summary.alignment.antihero ?? '—'}`
+                    )
+                )}
                 ${tile(L('Visi outcome', 'Resultado da Visi'), visiText, summary.visiOutcome || L('Not resolved', 'Não resolvido'))}
                 ${tile(L('Romance', 'Romance'), relationshipText, summary.relationship ? L('Route on file', 'Rota registrada') : L('No route', 'Sem rota'))}
                 ${tile(L('Shroud fate', 'Destino do Shroud'), shroudText, L('Finale ledger', 'Registro do final'))}
                 ${tile(L('Team changes', 'Mudanças na equipe'), teamChanges.join(' · ') || L('None', 'Nenhuma'), L('Roster ledger', 'Registro do time'))}
-                ${tile(L('Player persona', 'Persona do jogador'), profile.code, profile.archetype.name)}
+                ${tile(
+                    L('Player persona', 'Persona do jogador'),
+                    profile.displayCode,
+                    profile.knownAxes === 4
+                        ? profile.archetype.name
+                        : (pt
+                            ? `${profile.knownAxes === 0 ? 'Dossiê em aberto' : 'Leitura parcial'} · ${profile.knownAxes}/4 eixos`
+                            : `${profile.archetype.name} · ${profile.knownAxes}/4 axes`)
+                )}
                 ${tile(L('Trophies derived', 'Troféus derivados'), `${trophies.counts.earned} / ${trophies.counts.total}`, L(`${trophies.counts.locked} locked · ${trophies.counts.unknown} not in save`, `${trophies.counts.locked} bloqueados · ${trophies.counts.unknown} fora do save`))}
                 ${tile(L('Catalog seen', 'Catálogo visto'), `${catalog.seen} / ${catalog.total}`, L(`${catalog.percent}% of options`, `${catalog.percent}% das opções`))}
             </div>
@@ -2032,6 +2236,7 @@
     function renderRouteArchiveCard(summary) {
         const pt = uiLanguage === 'pt-BR';
         const L = (en, ptText) => pt ? ptText : en;
+        const completed = numberOrNull(allStats['BV_Robert Killed Shroud']) != null;
         const archive = buildRouteArchive(summary);
         const endingPt = { 'True Hero': 'Herói de verdade', Antihero: 'Anti-herói', Everyman: 'Homem comum' };
         const criteriaPt = {
@@ -2045,7 +2250,7 @@
         const item = (entry) => `<li class="archive-item${entry.current ? ' is-current' : ''}">
             <span class="archive-name">${escapeHtml(pt ? (endingPt[entry.label] || entry.label) : entry.label)}</span>
             <span class="archive-criteria">${escapeHtml(pt ? (criteriaPt[entry.criteria] || entry.criteria) : entry.criteria)}</span>
-            ${entry.current ? `<span class="archive-current">${L('CURRENT', 'ATUAL')}</span>` : ''}
+            ${entry.current ? `<span class="archive-current">${completed ? L('CURRENT', 'ATUAL') : L('CURRENT LEAN', 'TENDÊNCIA ATUAL')}</span>` : ''}
         </li>`;
         return `<article class="analysis-card analysis-card--wide archive-card" id="routeArchiveCard">
             <div class="analysis-kicker">${L('Ending & route archive', 'Arquivo de finais e rotas')}</div>
