@@ -20,7 +20,7 @@ async function auditLoadedViews(lang) {
     await page.navigate(permalink);
     await setLanguage(page, lang);
     await audit(`${lang}:summary`);
-    await page.evalJs(`document.getElementById('personaDetails')?.setAttribute('open',''); document.getElementById('profileExtras')?.setAttribute('open','')`);
+    await page.evalJs(`document.getElementById('profileExtras')?.setAttribute('open','')`);
     await new Promise(r => setTimeout(r, 120));
     await audit(`${lang}:summary-expanded`);
     for (const tab of ['career-milestones', 'interpersonal', 'trophy-case', 'dialogue-choices', 'official-use-only']) {

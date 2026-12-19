@@ -21,7 +21,6 @@ try {
         activeTab: document.querySelector('.paper-tab.active')?.dataset.tab || '',
         hasNext: Boolean(document.querySelector('#runDebriefCard .debrief-next')),
         hasPost: Boolean(document.querySelector('#runDebriefCard .debrief-post')),
-        personaOpen: document.getElementById('personaDetails')?.open,
         extrasOpen: document.getElementById('profileExtras')?.open,
         personaCardExists: Boolean(document.getElementById('playerProfileCard')),
         duplicateExtras: Boolean(document.getElementById('rarestCard')),
@@ -30,7 +29,7 @@ try {
         lockedChoiceActions: document.querySelectorAll('.trophy-card--locked .trophy-action[data-open-planner="true"]').length,
         kpiTiles: document.querySelectorAll('#runDebriefCard .debrief-grid .debrief-tile').length,
         facts: document.querySelectorAll('#runDebriefCard .debrief-facts .debrief-fact').length,
-        moreClosed: !document.getElementById('debriefMore')?.open,
+        moreClosed: !document.getElementById('profileExtras')?.open,
         visibleNextRows: document.querySelectorAll('#runDebriefCard .debrief-next > .debrief-next-list > .debrief-next-row').length,
         extraNextDetails: Boolean(document.querySelector('#runDebriefCard .debrief-next .debrief-more-actions')),
         visibleTrophyCards: document.querySelectorAll('#trophyGrid .trophy-card').length,
@@ -38,9 +37,8 @@ try {
     assert.equal(mid.activeTab, 'profile-analysis', 'Summary tab should be default');
     assert.equal(mid.hasNext, true, 'mid-run dashboard missing next steps');
     assert.equal(mid.hasPost, false, 'mid-run dashboard should not show post-game targets');
-    assert.equal(mid.personaOpen, false, 'persona should start collapsed');
     assert.equal(mid.extrasOpen, false, 'extras should start collapsed');
-    assert.equal(mid.personaCardExists, true, 'persona card should remain in DOM inside details');
+    assert.equal(mid.personaCardExists, true, 'persona card should remain in DOM inside the extras disclosure');
     assert.equal(mid.duplicateExtras, false, 'duplicate rarest card should be gone');
     assert.ok(mid.nextButtons.includes('5'), `expected an EP 5 action, got ${mid.nextButtons}`);
     assert.equal(mid.kpiTiles, 4, 'summary should show 4 executive KPI tiles');
@@ -113,19 +111,19 @@ try {
         activeTab: document.querySelector('.paper-tab.active')?.dataset.tab || '',
         hasPost: Boolean(document.querySelector('#runDebriefCard .debrief-post')),
         hasNext: Boolean(document.querySelector('#runDebriefCard .debrief-next')),
-        archive: Boolean(document.querySelector('#runDebriefCard #routeArchiveCard')),
+        archive: Boolean(document.querySelector('#profileExtras #routeArchiveCard')),
         ctas: document.querySelectorAll('#runDebriefCard .debrief-post .debrief-cta').length,
         replayRows: document.querySelectorAll('#runDebriefCard .debrief-replay-list li').length,
         hasCompare: Boolean(document.getElementById('dashboardCompareBtn')),
         kpiTiles: document.querySelectorAll('#runDebriefCard .debrief-grid .debrief-tile').length,
         visibleReplayRows: document.querySelectorAll('#runDebriefCard .debrief-post > .debrief-replay-list > li').length,
         extraReplayDetails: Boolean(document.querySelector('#runDebriefCard .debrief-post .debrief-more-actions')),
-        moreClosed: !document.getElementById('debriefMore')?.open,
+        moreClosed: !document.getElementById('profileExtras')?.open,
     })`));
     assert.equal(post.activeTab, 'profile-analysis');
     assert.equal(post.hasPost, true, 'post-game dashboard section missing');
     assert.equal(post.hasNext, false, 'post-game should not show mid-run next steps');
-    assert.equal(post.archive, true, 'route archive should be part of the dashboard');
+    assert.equal(post.archive, true, 'route archive should live in the dashboard extras disclosure');
     assert.ok(post.ctas >= 3, `expected >=3 post-game CTAs, got ${post.ctas}`);
     assert.ok(post.replayRows > 0, 'post-game replay targets should list forks');
     assert.equal(post.hasCompare, true, 'post-game compare CTA missing');

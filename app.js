@@ -2376,7 +2376,6 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
         const nextHtml = !completed ? `<div class="debrief-next">
                 <div class="debrief-section-head">
                     <h4 class="analysis-kicker">${L('Next moves for this run', 'Próximos passos do turno')}</h4>
-                    ${jumpButton('dialogue-choices', true, L('Open full planner', 'Abrir planejador completo'))}
                 </div>
                 ${nextActions.length
                     ? `<ul class="debrief-next-list">${nextTop.map(nextRow).join('')}</ul>${nextRest.length ? `<details class="debrief-more-actions"><summary>${escapeHtml(L(`Show all ${nextActions.length} next moves`, `Ver todos os ${nextActions.length} próximos passos`))}</summary><ul class="debrief-next-list">${nextRest.map(nextRow).join('')}</ul></details>` : ''}`
@@ -2462,26 +2461,6 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
                 )}
             </div>
             <div class="debrief-facts">${factsHtml}</div>
-            <details class="debrief-more" id="debriefMore">
-                <summary class="debrief-more-summary">
-                    <span>
-                        <span class="analysis-kicker">${L('More dossier details', 'Mais detalhes do dossiê')}</span>
-                        <strong>${L('HR verdict and route archive', 'Veredito do RH e arquivo de rotas')}</strong>
-                    </span>
-                    <span class="profile-extras-toggle" aria-hidden="true"></span>
-                </summary>
-                <div class="debrief-more-body">
-                    <div class="debrief-verdict hr-verdict-card">
-                        <h4 class="analysis-kicker">${L('SDN HR verdict', 'Veredito do RH SDN')}</h4>
-                        <blockquote class="hr-verdict-text" id="hrVerdictText">${escapeHtml(currentHrVerdicts[0] ?? '')}</blockquote>
-                        <div class="hr-verdict-actions">
-                            <button type="button" class="btn-mini" id="rerollVerdictBtn">↻ Re-roll HR verdict</button>
-                            <button type="button" class="btn-mini" id="copyDossierBtn">Copy dossier</button>
-                        </div>
-                    </div>
-                    ${renderRouteArchiveCard(summary, stats)}
-                </div>
-            </details>
         </article>`;
     }
 
@@ -2598,25 +2577,25 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
         el.innerHTML = `<div class="analysis-wrap">
             <div class="analysis-grid">
                 ${renderDebriefCard(summary, stats, choices)}
-                <details class="profile-persona-details" id="personaDetails">
-                    <summary class="profile-persona-summary">
-                        <span>
-                            <span class="analysis-kicker">${escapeHtml(L('Style read // fan-made extra', 'Leitura de estilo // extra feito por fã'))}</span>
-                            <strong>${escapeHtml(profile.displayCode)} · ${escapeHtml(archetypeName)}</strong>
-                        </span>
-                        <span class="profile-extras-toggle" aria-hidden="true"></span>
-                    </summary>
-                    <div class="profile-persona-body">${renderPlayerProfileCard(summary, stats, choices)}</div>
-                </details>
                 <details class="profile-extras" id="profileExtras">
                     <summary class="profile-extras-summary">
                         <span>
-                            <span class="analysis-kicker">${L('Replay & extras', 'Replay e extras')}</span>
-                            <strong>${L('Replay radar and 8-scene recap', 'Radar de replay e resumo em 8 cenas')}</strong>
+                            <span class="analysis-kicker">${L('Explore more', 'Explorar mais')}</span>
+                            <strong>${L('Style read, HR verdict, route archive, replay radar and 8-scene recap', 'Leitura de estilo, veredito do RH, arquivo de rotas, radar de replay e resumo em 8 cenas')}</strong>
                         </span>
                         <span class="recap-toggle profile-extras-toggle" aria-hidden="true"></span>
                     </summary>
                     <div class="analysis-grid profile-extras-grid">
+                        ${renderPlayerProfileCard(summary, stats, choices)}
+                        <div class="debrief-verdict hr-verdict-card profile-verdict">
+                            <h4 class="analysis-kicker">${L('SDN HR verdict', 'Veredito do RH SDN')}</h4>
+                            <blockquote class="hr-verdict-text" id="hrVerdictText">${escapeHtml(currentHrVerdicts[0] ?? '')}</blockquote>
+                            <div class="hr-verdict-actions">
+                                <button type="button" class="btn-mini" id="rerollVerdictBtn">↻ Re-roll HR verdict</button>
+                                <button type="button" class="btn-mini" id="copyDossierBtn">Copy dossier</button>
+                            </div>
+                        </div>
+                        ${renderRouteArchiveCard(summary, stats)}
                         ${renderReplayRadarCard(summary, stats, choices)}
                         ${renderRecapCard(stats, choices)}
                     </div>
