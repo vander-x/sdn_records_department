@@ -50,6 +50,11 @@ assert.match(css, /\.hero-grid\s*\{[^}]*grid-template-columns/s, 'hero should be
 assert.match(css, /\.paper-tabs\s*\{[^}]*overflow-x:\s*auto/s, 'tabs should scroll horizontally');
 assert.match(css, /min-height:\s*44px/, 'touch targets should be 44px on mobile');
 assert.match(css, /content-visibility:\s*auto/, 'planner lists should use content-visibility');
+assert.match(html, /<main id="mainContent">/, 'missing main landmark');
+assert.match(html, /modulepreload/, 'modulepreload hints missing');
+assert.match(html, /data-static="en-linux"/, 'static finder body missing');
+assert.match(app, /function updateSkipLink/, 'dynamic skip link missing');
+assert.match(css, /font-display:\s*optional/, 'font-display optional missing');
 assert.doesNotMatch(css, /\.what-if-/, 'dead what-if CSS should be gone');
 assert.match(app, /trophy-filter.*data-trophy-filter="\$\{value\}"|data-trophy-filter=/);
 assert.match(app, /trophyFilter === 'missing'/, 'trophy missing filter should exist');

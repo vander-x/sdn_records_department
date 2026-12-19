@@ -23,14 +23,20 @@ jobs:
       - uses: browser-actions/setup-chrome@v1
       - name: Run save/catalog/trophy/persona/UI quality tests
         run: npm test
-      - name: Run axe accessibility audit
+      - name: Run axe accessibility audit (EN + PT-BR)
         run: npm run test:a11y
+      - name: Run Lighthouse budgets
+        run: npm run test:lighthouse
+        env:
+          ARTIFACTS_DIR: test-artifacts
       - name: Run browser smoke test
         run: npm run test:browser
       - name: Run dashboard flow test
         run: npm run test:dashboard
         env:
           ARTIFACTS_DIR: test-artifacts
+      - name: Run keyboard/focus/AX flow test
+        run: npm run test:keyboard
       - name: Upload UI screenshots
         if: always()
         uses: actions/upload-artifact@v4

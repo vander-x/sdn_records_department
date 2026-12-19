@@ -2,42 +2,42 @@
             font-family: 'Caveat';
             font-style: normal;
             font-weight: 400;
-            font-display: swap;
+            font-display: optional;
             src: url('./assets/fonts/caveat-400.woff2') format('woff2');
         }
         @font-face {
             font-family: 'Caveat';
             font-style: normal;
             font-weight: 700;
-            font-display: swap;
+            font-display: optional;
             src: url('./assets/fonts/caveat-700.woff2') format('woff2');
         }
         @font-face {
             font-family: 'Orbitron';
             font-style: normal;
             font-weight: 400;
-            font-display: swap;
+            font-display: optional;
             src: url('./assets/fonts/orbitron-400.woff2') format('woff2');
         }
         @font-face {
             font-family: 'Orbitron';
             font-style: normal;
             font-weight: 700;
-            font-display: swap;
+            font-display: optional;
             src: url('./assets/fonts/orbitron-700.woff2') format('woff2');
         }
         @font-face {
             font-family: 'Orbitron';
             font-style: normal;
             font-weight: 900;
-            font-display: swap;
+            font-display: optional;
             src: url('./assets/fonts/orbitron-900.woff2') format('woff2');
         }
         @font-face {
             font-family: 'Share Tech Mono';
             font-style: normal;
             font-weight: 400;
-            font-display: swap;
+            font-display: optional;
             src: url('./assets/fonts/share-tech-mono-400.woff2') format('woff2');
         }
 
@@ -4705,3 +4705,9 @@ body { font-size: 15px; }
     .profile-quick-chips { width: 100%; }
     .profile-chip { white-space: normal; }
 }
+
+/* Permalink loads skip the upload/finder hero entirely before first paint */
+.has-permalink .hero-grid { display: none !important; }
+
+/* Hide footer during boot so late content never causes layout shift */
+.boot .page-footer { display: none !important; }

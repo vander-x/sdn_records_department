@@ -1,58 +1,48 @@
-// External accessibility audit with axe-core (WCAG 2.0/2.1 A + AA tags).
-import fs from 'node:fs';
+// External accessibility audit with axe-core (WCAG 2.0/2.1 A + AA tags) in EN and PT-BR.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startStaticServer, launchPage } from './harness.mjs';
 import { makeSamplePermalink, COMPLETED_STATS } from './fixtures.mjs';
+import { loadAxeSource, runAxe, setLanguage } from './audit_utils.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const axeSource = fs.readFileSync(path.join(root, 'node_modules/axe-core/axe.min.js'), 'utf8');
+const axeSource = loadAxeSource(root);
 const { server, baseUrl } = await startStaticServer(root);
-const page = await launchPage({ url: baseUrl + '/', injectedScript: axeSource });
+const page = await launchPage({ url: 'about:blank', injectedScript: axeSource });
+const results = [];
 
 async function audit(label) {
-    const raw = await page.evalJs(`(async () => {
-        if (!window.axe) return JSON.stringify([{ id: 'axe-missing', impact: 'critical', nodes: 1, samples: [] }]);
-        const result = await axe.run(document, {
-            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-            resultTypes: ['violations'],
-        });
-        return JSON.stringify(result.violations.map(v => ({
-            id: v.id,
-            impact: v.impact,
-            help: v.help,
-            nodes: v.nodes.length,
-            samples: v.nodes.slice(0, 3).map(n => ({
-                target: n.target.join(' '),
-                summary: (n.failureSummary || '').replace(/\\s+/g, ' ').slice(0, 190),
-            })),
-        })));
-    })()`);
-    const violations = JSON.parse(raw);
-    return { label, violations };
+    results.push({ label, violations: await runAxe(page) });
 }
 
-const results = [];
-try {
-    results.push(await audit('start-screen'));
+async function auditLoadedViews(lang) {
     const permalink = await makeSamplePermalink(baseUrl, COMPLETED_STATS);
     await page.navigate(permalink);
-    results.push(await audit('summary'));
+    await setLanguage(page, lang);
+    await audit(`${lang}:summary`);
     await page.evalJs(`document.getElementById('personaDetails')?.setAttribute('open',''); document.getElementById('profileExtras')?.setAttribute('open','')`);
     await new Promise(r => setTimeout(r, 120));
-    results.push(await audit('summary-expanded'));
+    await audit(`${lang}:summary-expanded`);
     for (const tab of ['career-milestones', 'interpersonal', 'trophy-case', 'dialogue-choices', 'official-use-only']) {
         await page.evalJs(`document.querySelector('.paper-tab[data-tab="${tab}"]')?.click()`);
         await new Promise(r => setTimeout(r, 120));
-        results.push(await audit(`tab-${tab}`));
+        await audit(`${lang}:tab-${tab}`);
     }
     await page.evalJs(`document.querySelector('.paper-tab[data-tab="trophy-case"]')?.click(); document.querySelector('[data-trophy-filter="missing"]')?.click()`);
     await new Promise(r => setTimeout(r, 120));
-    results.push(await audit('trophies-missing'));
+    await audit(`${lang}:trophies-missing`);
     await page.evalJs(`document.querySelector('.paper-tab[data-tab="dialogue-choices"]')?.click(); document.querySelector('[data-choice-mode="planner"]')?.click()`);
     await new Promise(r => setTimeout(r, 180));
-    results.push(await audit('choices-planner'));
+    await audit(`${lang}:choices-planner`);
+}
 
+try {
+    for (const lang of ['en', 'pt-BR']) {
+        await page.navigate(`${baseUrl}/`);
+        await setLanguage(page, lang);
+        await audit(`${lang}:start-screen`);
+        await auditLoadedViews(lang);
+    }
     const total = results.reduce((sum, item) => sum + item.violations.length, 0);
     for (const item of results) {
         console.log(`${item.label}: ${item.violations.length} violation(s)`);
@@ -69,7 +59,7 @@ try {
         console.error(`axe audit failed: ${total} violation group(s) across ${results.length} views`);
         process.exitCode = 1;
     } else {
-        console.log(`ok: axe audit passed (${results.length} views, 0 violations)`);
+        console.log(`ok: axe audit passed (${results.length} views across EN + PT-BR, 0 violations)`);
     }
 } finally {
     await page.close();

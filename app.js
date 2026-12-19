@@ -39,6 +39,7 @@
     const retryUploadBtn = document.getElementById('retryUploadBtn');
     const paperTitle     = document.getElementById('paperTitle');
     const srStatus       = document.getElementById('srStatus');
+    const skipLink       = document.getElementById('skipLink');
     const varCount       = document.getElementById('varCount');
     const variablesTable = document.getElementById('variablesTable');
     const searchInput    = document.getElementById('searchInput');
@@ -263,6 +264,16 @@
         return uiLanguage === 'pt-BR' ? translateCoreText(message) : message;
     }
 
+    function updateSkipLink() {
+        const hasResults = Object.keys(allStats).length > 0;
+        const pt = uiLanguage === 'pt-BR';
+        if (!skipLink) return;
+        skipLink.href = hasResults ? '#paperTitle' : '#uploadZone';
+        skipLink.textContent = hasResults
+            ? (pt ? 'Pular para o resumo do save' : 'Skip to save summary')
+            : (pt ? 'Pular para o carregamento do save' : 'Skip to save upload');
+    }
+
     function showFatalError(message) {
         clearResultViews();
         uploadZone.classList.add('d-none');
@@ -341,6 +352,7 @@
             renderChoices(choices);
             renderProfileAnalysis(stats, choices);
             renderTrophies(stats, choices, gameplay);
+            updateSkipLink();
             const loadedMsg = uiLanguage === 'pt-BR'
                 ? `Save carregado: ${file.name}.`
                 : `Save loaded: ${file.name}.`;
@@ -2509,6 +2521,7 @@
         allGameplay = null;
         currentTrophyData = null;
         trophyFilter = 'known';
+        updateSkipLink();
         selectedChoiceEpisode = 'all';
         currentHrVerdicts = [];
         currentVerdictIndex = 0;
@@ -2525,12 +2538,16 @@
         history.replaceState(null, '', window.location.pathname);
     }
 
+    function revealBootFooter() {
+        document.documentElement.classList.remove('boot');
+    }
+
     async function loadFromPermalink() {
         const encoded = new URLSearchParams(window.location.search).get('s');
-        if (!encoded) return;
+        if (!encoded) { revealBootFooter(); return; }
 
         let decoded;
-        try { decoded = atob(encoded); } catch { return; }
+        try { decoded = atob(encoded); } catch { revealBootFooter(); return; }
 
         const segments = {};
         for (const pair of decoded.split('|')) {
@@ -2572,7 +2589,7 @@
             }
         }
 
-        if (!Object.keys(stats).length) return;
+        if (!Object.keys(stats).length) { revealBootFooter(); return; }
 
         let choices = [];
         try {
@@ -2585,6 +2602,7 @@
         allChoices = choices;
         allGameplay = null;
         trophyFilter = 'known';
+        updateSkipLink();
         fileNameEl.textContent = 'permalink';
         fileSizeEl.textContent = '—';
         uploadZone.classList.add('d-none');
@@ -2598,6 +2616,7 @@
         renderTrophies(stats, choices, null);
         announceStatus(uiLanguage === 'pt-BR' ? 'Save carregado pelo link permanente.' : 'Save loaded from permalink.');
         paperTitle?.focus({ preventScroll: true });
+        revealBootFooter();
     }
 
     loadFromPermalink();
@@ -3220,7 +3239,7 @@
             const textNode = [...label.childNodes].reverse().find(node => node.nodeType === Node.TEXT_NODE);
             if (textNode) textNode.nodeValue = ` ${value}`;
         };
-        setText('#skipLink', strings.skipLink);
+        updateSkipLink();
         setText('#retryUploadBtn', strings.retryUpload);
         setText('#uploadZoneHelp', pt ? 'Abre o seletor de arquivo para SaveSlot0.sav até SaveSlot3.sav. Você também pode arrastar o .sav aqui.' : 'Opens the file picker for SaveSlot0.sav to SaveSlot3.sav. You can also drop a .sav file here.');
         setText('.record-label', strings.recordsLabel);
@@ -3431,7 +3450,7 @@
                 'A pasta do save é oculta por padrão; cole o caminho na barra de endereço do Explorador se precisar.'
             ) + ' ' + pickerNote;
         const copyButton = (text, kind) => `<button type="button" class="btn-mini save-finder-copy" data-copy-text="${escapeHtml(text)}" data-copy-kind="${kind}">${escapeHtml(L('Copy', 'Copiar'))}</button>`;
-        saveFinderBody.innerHTML = `
+        const bodyHtml = `
             <div class="save-finder-row">
                 <div class="save-finder-label">${escapeHtml(L('Save folder', 'Pasta do save'))}</div>
                 <div class="save-finder-code-row">
@@ -3451,6 +3470,11 @@
                 </div>
             </div>
             <p class="save-finder-note">${escapeHtml(note)}</p>`;
+        const keepStatic = !pt && saveFinderOsChoice === 'linux' && saveFinderBody.dataset.static === 'en-linux';
+        if (!keepStatic) {
+            saveFinderBody.innerHTML = bodyHtml;
+            delete saveFinderBody.dataset.static;
+        }
     }
 
     saveFinder?.addEventListener('click', async (e) => {
@@ -3754,6 +3778,7 @@
     }
 
     renderSaveFinder();
+    updateSkipLink();
     initHeaderInteractions();
 
     let printOpenedDetails = [];

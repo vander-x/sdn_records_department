@@ -1,0 +1,34 @@
+name: Published audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 9 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - uses: browser-actions/setup-chrome@v1
+      - name: Audit published GitHub Pages build (EN + PT-BR)
+        run: npm run test:published
+        env:
+          BASE_URL: https://vander-x.github.io/sdn_records_department/
+          ARTIFACTS_DIR: published-artifacts
+      - name: Upload published screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-screenshots
+          path: published-artifacts/
+          if-no-files-found: ignore

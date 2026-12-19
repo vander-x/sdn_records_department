@@ -108,6 +108,36 @@
       ]
     }
     </script>
+    <script>
+      document.documentElement.classList.add('boot');
+      if (new URLSearchParams(location.search).has('s')) document.documentElement.classList.add('has-permalink');
+      setTimeout(function () { document.documentElement.classList.remove('boot'); }, 5000);
+    </script>
+    <link rel="preload" href="./assets/fonts/orbitron-900.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="./assets/fonts/orbitron-700.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="./assets/fonts/share-tech-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="./assets/fonts/caveat-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="modulepreload" href="./app.js">
+    <link rel="modulepreload" href="./gvas_parser/sav_reader.js">
+    <link rel="modulepreload" href="./gvas_parser/sav_properties.js">
+    <link rel="modulepreload" href="./gvas_parser/choice_decoder.js">
+    <link rel="modulepreload" href="./gvas_parser/gameplay.js">
+    <link rel="modulepreload" href="./gvas_parser/permalink_map.js">
+    <link rel="modulepreload" href="./gvas_parser/personality.js">
+    <link rel="modulepreload" href="./stats_catalog.js">
+    <link rel="modulepreload" href="./trophy_logic.js">
+    <link rel="modulepreload" href="./trophy_catalog.js">
+    <link rel="modulepreload" href="./player_profile.js">
+    <link rel="modulepreload" href="./choice_nodes.js">
+    <link rel="modulepreload" href="./choice_catalog.js">
+    <link rel="modulepreload" href="./choice_global_stats.js">
+    <link rel="modulepreload" href="./choice_scene_images.js">
+    <link rel="modulepreload" href="./choice_node_scenes.js">
+    <link rel="modulepreload" href="./choice_node_keys.js">
+    <link rel="modulepreload" href="./pt_game_texts.js">
+    <link rel="modulepreload" href="./pt_ui_texts.js">
+    <link rel="modulepreload" href="./pt_trophy_texts.js">
+    <link rel="modulepreload" href="./endgame.js">
     <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -137,6 +167,7 @@
     </header>
 
 
+    <main id="mainContent">
     <div class="hero-grid">
         <!-- Upload Zone -->
         <div id="uploadZone" class="panel" role="button" tabindex="0" aria-describedby="uploadZoneHelp">
@@ -231,7 +262,27 @@
                 </div>
                 <div class="save-finder-os" id="saveFinderOs" role="tablist" aria-label="Operating system"></div>
             </div>
-            <div class="save-finder-body" id="saveFinderBody"></div>
+            <div class="save-finder-body" id="saveFinderBody" data-static="en-linux">
+                <div class="save-finder-row">
+                    <div class="save-finder-label">Save folder</div>
+                    <div class="save-finder-code-row">
+                        <code class="save-finder-code">~/.local/share/Steam/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames/</code>
+                        <button type="button" class="btn-mini save-finder-copy" data-copy-text="~/.local/share/Steam/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames/" data-copy-kind="path">Copy</button>
+                    </div>
+                </div>
+                <div class="save-finder-row">
+                    <div class="save-finder-label">File to pick</div>
+                    <div class="save-finder-file"><strong>SaveSlot0.sav</strong> <span>SaveSlot1–3 also work.</span></div>
+                </div>
+                <div class="save-finder-row">
+                    <div class="save-finder-label">Or open the folder in a terminal</div>
+                    <div class="save-finder-code-row">
+                        <code class="save-finder-code save-finder-code--cmd">xdg-open "$HOME/.local/share/Steam/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames"</code>
+                        <button type="button" class="btn-mini save-finder-copy" data-copy-text="xdg-open &quot;$HOME/.local/share/Steam/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames&quot;" data-copy-kind="command">Copy</button>
+                    </div>
+                </div>
+                <p class="save-finder-note">Steam library in another folder (for example ~/Steam)? Swap ~/.local/share/Steam for your Steam library path. Browsers cannot start the file picker in an arbitrary folder; first time, open the folder with the command above (after that the picker usually remembers it).</p>
+            </div>
             <div class="save-finder-actions">
                 <span class="save-finder-privacy" id="saveFinderPrivacy"></span>
             </div>
@@ -456,6 +507,8 @@
 
     </div>
 </div>
+
+    </main>
 
 <footer class="page-footer">
     <div class="footer-tools">

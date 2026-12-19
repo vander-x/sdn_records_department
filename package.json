@@ -7,9 +7,13 @@
     "test": "node tests/choice_data.test.mjs && node tests/trophy_data.test.mjs && node tests/player_profile.test.mjs && node tests/pt_br.test.mjs && node tests/endgame.test.mjs && node tests/ui_quality.test.mjs",
     "test:browser": "node tests/browser_smoke.mjs",
     "test:a11y": "node tests/axe_audit.mjs",
-    "test:dashboard": "node tests/dashboard_flow.mjs"
+    "test:dashboard": "node tests/dashboard_flow.mjs",
+    "test:keyboard": "node tests/keyboard_a11y.mjs",
+    "test:lighthouse": "node tests/lighthouse_audit.mjs",
+    "test:published": "node tests/published_audit.mjs"
   },
   "devDependencies": {
-    "axe-core": "^4.14.1"
+    "axe-core": "^4.14.1",
+    "lighthouse": "^13.9.1"
   }
 }
