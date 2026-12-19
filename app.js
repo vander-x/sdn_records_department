@@ -44,9 +44,13 @@
     const permalinkPopup = document.getElementById('permalinkPopup');
     const permalinkClose = document.getElementById('permalinkClose');
     const permalinkUrl   = document.getElementById('permalinkUrl');
-    const savepathHint   = document.getElementById('savepathHint');
-    const savepathPopup  = document.getElementById('savepathPopup');
-    const savepathClose  = document.getElementById('savepathClose');
+    const saveFinder     = document.getElementById('saveFinder');
+    const saveFinderBody = document.getElementById('saveFinderBody');
+    const saveFinderOs   = document.getElementById('saveFinderOs');
+    const saveFinderPick = document.getElementById('saveFinderPick');
+    const saveFinderTitle = document.getElementById('saveFinderTitle');
+    const saveFinderDetected = document.getElementById('saveFinderDetected');
+    const saveFinderPrivacy = document.getElementById('saveFinderPrivacy');
     const exportBtn      = document.getElementById('exportBtn');
     const exportMdBtn    = document.getElementById('exportMdBtn');
     const exportPngBtn   = document.getElementById('exportPngBtn');
@@ -246,7 +250,7 @@
     function showFatalError(message) {
         clearResultViews();
         uploadZone.classList.add('d-none');
-        savepathHint.classList.add('d-none');
+        saveFinder?.classList.add('d-none');
         fileInfoSection.classList.remove('d-none');
         errorDisplay.classList.remove('d-none');
         errorMessage.textContent = message;
@@ -304,7 +308,7 @@
                 comparePanel.innerHTML = '';
             }
             uploadZone.classList.add('d-none');
-            savepathHint.classList.add('d-none');
+            saveFinder?.classList.add('d-none');
             fileInfoSection.classList.remove('d-none');
             allStats = stats;
             allChoices = choices;
@@ -2528,6 +2532,7 @@
         fileInput.value = '';
         fileInfoSection.classList.add('d-none');
         uploadZone.classList.remove('d-none');
+        saveFinder?.classList.remove('d-none');
         linkBtn.classList.remove('d-none');
         errorDisplay.classList.add('d-none');
         searchInput.value = '';
@@ -2572,7 +2577,6 @@
         statsSortDir = 1;
         renderStatsFilterChips();
         refreshTickerLines();
-        savepathHint.classList.remove('d-none');
         history.replaceState(null, '', window.location.pathname);
     }
 
@@ -2639,7 +2643,7 @@
         fileNameEl.textContent = 'permalink';
         fileSizeEl.textContent = '—';
         uploadZone.classList.add('d-none');
-        savepathHint.classList.add('d-none');
+        saveFinder?.classList.add('d-none');
         fileInfoSection.classList.remove('d-none');
         renderProfile(stats);
         resetStatsView();
@@ -3244,10 +3248,8 @@
             btn.setAttribute('aria-pressed', String(active));
         });
         setHtml('.ticker-next', strings.next);
-        setText('#savepathHint', strings.saveHint);
-        setText('#savepathPopup .savepath-popup-label', strings.saveLocation);
-        setText('#savepathPopup .savepath-popup-note', strings.saveNote);
         setText('#permalinkPopup .savepath-popup-label', strings.permalink);
+        renderSaveFinder();
         setText('#copyPermalinkBtn', strings.copyLink);
         setHtml('#linkBtn', strings.link);
         setHtml('#exportBtn', strings.export);
@@ -3355,6 +3357,98 @@
             ? navigator.clipboard.writeText(text).then(() => true).catch(() => false)
             : Promise.resolve(false);
     }
+
+    let saveFinderOsChoice = null;
+
+    function renderSaveFinder() {
+        if (!saveFinder) return;
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
+        if (!saveFinderOsChoice) {
+            const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '';
+            saveFinderOsChoice = /win/i.test(platform) ? 'windows' : 'linux';
+        }
+        const isLinux = saveFinderOsChoice !== 'windows';
+        const osLabel = isLinux ? L('Linux / Steam Deck', 'Linux / Steam Deck') : 'Windows';
+        if (saveFinderTitle) saveFinderTitle.textContent = L('Find your Dispatch save', 'Achar o seu save de Dispatch');
+        if (saveFinderDetected) {
+            saveFinderDetected.textContent = L(
+                `Detected: ${osLabel} · open the folder below and pick SaveSlot0.sav.`,
+                `Detectado: ${osLabel} · abra a pasta abaixo e escolha o SaveSlot0.sav.`
+            );
+        }
+        if (saveFinderPrivacy) {
+            saveFinderPrivacy.textContent = L(
+                'The file is parsed locally in your browser — nothing is uploaded.',
+                'O arquivo é lido localmente no navegador — nada é enviado.'
+            );
+        }
+        if (saveFinderPick) saveFinderPick.textContent = L('Choose SaveSlot0.sav', 'Escolher SaveSlot0.sav');
+        if (saveFinderOs) {
+            const tab = (id, label) => `<button type="button" class="save-finder-tab${saveFinderOsChoice === id ? ' is-active' : ''}" data-save-os="${id}" role="tab" aria-selected="${saveFinderOsChoice === id}">${escapeHtml(label)}</button>`;
+            saveFinderOs.innerHTML = tab('linux', 'Linux / Steam Deck') + tab('windows', 'Windows');
+        }
+        if (!saveFinderBody) return;
+        const path = isLinux
+            ? '~/.local/share/Steam/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames/'
+            : '%LOCALAPPDATA%\\Dispatch\\Saved\\SaveGames\\';
+        const command = isLinux
+            ? 'xdg-open "$HOME/.local/share/Steam/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames"'
+            : 'explorer "$env:LOCALAPPDATA\\Dispatch\\Saved\\SaveGames"';
+        const note = isLinux
+            ? L(
+                'Steam library in another folder (for example ~/Steam)? Swap ~/.local/share/Steam for your Steam library path.',
+                'Biblioteca do Steam em outra pasta (por exemplo ~/Steam)? Troque ~/.local/share/Steam pelo caminho da sua biblioteca.'
+            )
+            : L(
+                'The save folder is hidden by default; paste the path in the Explorer address bar if needed.',
+                'A pasta do save é oculta por padrão; cole o caminho na barra de endereço do Explorador se precisar.'
+            );
+        const copyButton = (text, kind) => `<button type="button" class="btn-mini save-finder-copy" data-copy-text="${escapeHtml(text)}" data-copy-kind="${kind}">${escapeHtml(L('Copy', 'Copiar'))}</button>`;
+        saveFinderBody.innerHTML = `
+            <div class="save-finder-row">
+                <div class="save-finder-label">${escapeHtml(L('Save folder', 'Pasta do save'))}</div>
+                <div class="save-finder-code-row">
+                    <code class="save-finder-code">${escapeHtml(path)}</code>
+                    ${copyButton(path, 'path')}
+                </div>
+            </div>
+            <div class="save-finder-row">
+                <div class="save-finder-label">${escapeHtml(L('File to pick', 'Arquivo para escolher'))}</div>
+                <div class="save-finder-file"><strong>SaveSlot0.sav</strong> <span>${escapeHtml(L('SaveSlot1–3 also work.', 'SaveSlot1–3 também funcionam.'))}</span></div>
+            </div>
+            <div class="save-finder-row">
+                <div class="save-finder-label">${escapeHtml(isLinux ? L('Or open the folder in a terminal', 'Ou abra a pasta no terminal') : L('Or open the folder in PowerShell', 'Ou abra a pasta no PowerShell'))}</div>
+                <div class="save-finder-code-row">
+                    <code class="save-finder-code save-finder-code--cmd">${escapeHtml(command)}</code>
+                    ${copyButton(command, 'command')}
+                </div>
+            </div>
+            <p class="save-finder-note">${escapeHtml(note)}</p>`;
+    }
+
+    saveFinder?.addEventListener('click', async (e) => {
+        const tab = e.target.closest('[data-save-os]');
+        if (tab) {
+            saveFinderOsChoice = tab.dataset.saveOs === 'windows' ? 'windows' : 'linux';
+            renderSaveFinder();
+            return;
+        }
+        const copyBtn = e.target.closest('[data-copy-text]');
+        if (copyBtn) {
+            const ok = await copyText(copyBtn.dataset.copyText || '');
+            const pt = uiLanguage === 'pt-BR';
+            if (ok) {
+                showToast(copyBtn.dataset.copyKind === 'command'
+                    ? (pt ? 'Comando copiado.' : 'Command copied.')
+                    : (pt ? 'Caminho copiado.' : 'Path copied.'));
+            } else {
+                showToast(pt ? 'Falha ao copiar. Copie manualmente, como em 2009.' : 'Copy failed. Copy it manually, like it is 2009.');
+            }
+            return;
+        }
+        if (e.target.closest('#saveFinderPick')) fileInput.click();
+    });
 
     function showToast(message, duration = 2800) {
         if (!toast) return;
@@ -3542,27 +3636,7 @@
 
     permalinkPopup.addEventListener('click', (e) => e.stopPropagation());
 
-    savepathHint.addEventListener('click', (e) => {
-        e.stopPropagation();
-        savepathPopup.classList.toggle('is-open');
-    });
-
-    savepathHint.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            savepathPopup.classList.toggle('is-open');
-        }
-    });
-
-    savepathClose.addEventListener('click', (e) => {
-        e.stopPropagation();
-        savepathPopup.classList.remove('is-open');
-    });
-
-    savepathPopup.addEventListener('click', (e) => e.stopPropagation());
-
     document.addEventListener('click', () => {
-        savepathPopup.classList.remove('is-open');
         permalinkPopup.classList.remove('is-open');
     });
 
@@ -3623,6 +3697,7 @@
         }
     }
 
+    renderSaveFinder();
     initHeaderInteractions();
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

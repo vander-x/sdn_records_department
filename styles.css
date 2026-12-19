@@ -1543,6 +1543,11 @@ body::after {
     box-shadow: 11px 11px 0 var(--game-yellow);
 }
 
+.upload-inner {
+    /* the post-it in the SVG sticks out below the viewBox; reserve that space so it never covers the save finder */
+    padding-bottom: 20%;
+}
+
 .upload-inner svg {
     filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.55));
 }
@@ -1578,6 +1583,131 @@ body::after {
 
 .savepath-popup-note {
     color: #4b3a24;
+}
+
+/* Save finder on the start screen */
+.save-finder {
+    margin-top: 18px;
+    padding: 16px 18px;
+    background: #fff7dd;
+    border: 3px solid #000;
+    box-shadow: 7px 7px 0 #000;
+    color: #1a1512;
+}
+.save-finder-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.save-finder-kicker {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    color: #8f1e14;
+}
+.save-finder-title {
+    margin: 4px 0;
+    font-family: var(--display);
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    color: #17110a;
+}
+.save-finder-sub {
+    margin: 0;
+    font-size: 12px;
+    color: #4d3a1d;
+}
+.save-finder-os {
+    display: flex;
+    border: 2px solid #000;
+    background: #f3e3bd;
+}
+.save-finder-tab {
+    border: 0;
+    background: none;
+    padding: 6px 9px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #3d2c14;
+}
+.save-finder-tab.is-active {
+    background: #17110a;
+    color: var(--game-yellow);
+}
+.save-finder-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.save-finder-label {
+    margin-bottom: 3px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6c5127;
+}
+.save-finder-code-row {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+}
+.save-finder-code {
+    flex: 1;
+    display: block;
+    min-width: 0;
+    padding: 8px 10px;
+    background: #07131f;
+    color: #7fe7f2;
+    border: 2px solid #000;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+.save-finder-copy {
+    flex: 0 0 auto;
+    align-self: stretch;
+}
+.save-finder-file { font-size: 12px; color: #3f3018; }
+.save-finder-file strong {
+    font-family: var(--mono);
+    color: #17110a;
+}
+.save-finder-note {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: #6b5a3e;
+}
+.save-finder-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed #c9b78f;
+}
+.save-finder-pick {
+    background: var(--game-yellow);
+    color: #17110a;
+    font-weight: 900;
+    border: 2px solid #000;
+    padding: 7px 12px;
+    font-size: 11px;
+}
+.save-finder-privacy { font-size: 10.5px; color: #6b5a3e; }
+@media (max-width: 600px) {
+    .save-finder-code-row { flex-direction: column; }
+    .save-finder-copy { align-self: flex-start; }
 }
 
 /* Folder + dossier paper */

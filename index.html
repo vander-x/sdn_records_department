@@ -142,6 +142,22 @@
         </div>
     </header>
 
+    <section id="saveFinder" class="save-finder" aria-labelledby="saveFinderTitle">
+        <div class="save-finder-head">
+            <div>
+                <div class="save-finder-kicker">SDN HELP DESK // LOCAL FILE</div>
+                <h2 class="save-finder-title" id="saveFinderTitle">Find your Dispatch save</h2>
+                <p class="save-finder-sub" id="saveFinderDetected"></p>
+            </div>
+            <div class="save-finder-os" id="saveFinderOs" role="tablist" aria-label="Operating system"></div>
+        </div>
+        <div class="save-finder-body" id="saveFinderBody"></div>
+        <div class="save-finder-actions">
+            <button type="button" class="btn-mini save-finder-pick" id="saveFinderPick">Choose SaveSlot0.sav</button>
+            <span class="save-finder-privacy" id="saveFinderPrivacy"></span>
+        </div>
+    </section>
+
     <!-- Upload Zone -->
     <div id="uploadZone" class="panel" role="button" tabindex="0" aria-label="Upload Dispatch save file">
         <div class="panel-label">
@@ -224,16 +240,6 @@
             </svg>
         </div>
         <input type="file" id="fileInput" class="d-none" accept=".sav" aria-label="Dispatch save file">
-    </div>
-    <div class="savepath-hint-wrap">
-        <span class="upload-savepath-hint" id="savepathHint" role="button" tabindex="0">Where are my save files?</span>
-        <div class="savepath-popup" id="savepathPopup">
-            <button class="savepath-popup-close" id="savepathClose">&#x2715;</button>
-            <div class="savepath-popup-label">Save file location</div>
-            <code class="savepath-code">Windows: %LOCALAPPDATA%\Dispatch\Saved\SaveGames\SaveSlot0.sav</code>
-            <code class="savepath-code">Steam/Proton: .../steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames/SaveSlot0.sav</code>
-            <div class="savepath-popup-note">Drop any SaveSlot0.sav–SaveSlot3.sav file. Files are parsed locally in your browser.</div>
-        </div>
     </div>
 
     <!-- File Info Section -->
