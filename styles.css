@@ -4717,3 +4717,111 @@ body { font-size: 15px; }
 .hr-paper.has-fatal-error .profile-row,
 .hr-paper.has-fatal-error .paper-records { display: none; }
 .hr-paper.has-fatal-error #errorDisplay { margin: 18px; }
+
+/* ── EXECUTIVE SUMMARY / RUN DASHBOARD ──────────────── */
+.debrief-head .analysis-copy { margin: 4px 0 0; }
+.debrief-progress { margin-top: 10px; padding-top: 8px; }
+.debrief-progress-meta { margin-top: 4px; }
+.debrief-next, .debrief-post { margin-top: 10px; padding-top: 8px; }
+.debrief-post > .analysis-copy { margin: 0 0 6px; }
+.debrief-grid { margin-top: 10px; }
+.debrief-tile--gates { gap: 4px; }
+.debrief-gate-line {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #17110a;
+}
+.debrief-gate-line em {
+    font-style: normal;
+    padding: 1px 4px;
+    border: 1.5px solid #000;
+    font-size: 10px;
+    font-weight: 900;
+}
+.debrief-gate-line em.is-met { background: #c9f5dc; color: #0f5f3b; }
+.debrief-gate-line em.is-short { background: #ffd7d7; color: #8f1e14; }
+.debrief-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+.debrief-fact {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    max-width: 100%;
+    padding: 4px 8px;
+    border: 1.5px solid #000;
+    background: #fffdf6;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: #3f3018;
+    overflow-wrap: anywhere;
+}
+.debrief-fact strong {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #6c5127;
+}
+.debrief-more {
+    margin-top: 10px;
+    border: 2px dashed #17110a;
+    background: #f3e3bd;
+}
+.debrief-more-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    cursor: pointer;
+    list-style: none;
+}
+.debrief-more-summary::-webkit-details-marker { display: none; }
+.debrief-more-summary strong {
+    display: block;
+    margin-top: 2px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: #3f3018;
+}
+.debrief-more[open] .debrief-more-summary { border-bottom: 2px solid #17110a; }
+.debrief-more-body { padding: 10px; }
+.debrief-more-body .debrief-verdict { margin-top: 0; }
+.debrief-more-actions { margin-top: 8px; }
+.debrief-more-actions > summary {
+    cursor: pointer;
+    padding: 4px 0;
+    font-family: var(--display);
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #6c5127;
+}
+.debrief-more-actions[open] > summary { margin-bottom: 6px; }
+.debrief-more-actions .debrief-next-list,
+.debrief-more-actions .debrief-replay-list { margin-top: 6px; }
+.trophy-more {
+    margin-top: 10px;
+    padding: 9px 10px;
+    border: 2px dashed #17110a;
+    background: #fffdf6;
+}
+.trophy-more > summary {
+    cursor: pointer;
+    font-family: var(--display);
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #6c5127;
+}
+.trophy-more[open] > summary { margin-bottom: 8px; }

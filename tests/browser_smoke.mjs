@@ -273,7 +273,7 @@ try {
     if (state.lang !== 'pt-BR' || state.ptTab !== 'Troféus') throw new Error('PT-BR toggle failed');
     if (state.ptSelector.buttons.length !== 2 || !state.ptSelector.buttons.every(btn => btn.hasFlag)) throw new Error('Language selector missing flag options');
     if (!state.ptSelector.buttons.find(btn => btn.code === 'PT')?.active) throw new Error('PT flag selector not active');
-    if (state.ptProfileLabel !== 'Debrief da run // avaliação final de desempenho') throw new Error(`PT-BR dynamic analysis not translated: ${state.ptProfileLabel}`);
+    if (state.ptProfileLabel !== 'Resumo do turno // avaliação de desempenho') throw new Error(`PT-BR dynamic analysis not translated: ${state.ptProfileLabel}`);
     if (state.ptReplayLabel !== 'Radar de replay // caminhos não vistos') throw new Error(`PT-BR replay label not translated: ${state.ptReplayLabel}`);
     if (state.ptArchiveLabel !== 'Arquivo de finais e rotas') throw new Error(`PT-BR archive label not translated: ${state.ptArchiveLabel}`);
     if (Object.values(state.cards).some(value => !value)) throw new Error(`Missing post-game cards: ${JSON.stringify(state.cards)}`);

@@ -1519,18 +1519,18 @@
             </li>`);
             if (group.past.length) {
                 const list = group.past.map(row => `EP ${row.episode} · ${row.text}`).join(' · ');
-                rows.push(`<li class="planner-next-missed">${escapeHtml(L(`Not recorded earlier in this run (replay only): ${list}`, `Não registrado antes nesta run (só em replay): ${list}`))}</li>`);
+                rows.push(`<li class="planner-next-missed">${escapeHtml(L(`Not recorded earlier in this run (replay only): ${list}`, `Não registrado antes neste turno (só em replay): ${list}`))}</li>`);
             }
             return `<li class="planner-next-group"><span class="planner-next-axis">${escapeHtml(group.axis)}</span><div class="planner-next-body"><strong>${escapeHtml(group.title)}</strong><ul class="planner-next-actions">${rows.join('')}</ul></div></li>`;
         }).join('');
         const epLabel = maxSaveEpisode ? L(`save through EP ${maxSaveEpisode}`, `save até o EP ${maxSaveEpisode}`) : L('no episode data', 'sem dados de episódio');
         return `<div class="planner-next-step" id="plannerNextStep">
             <div class="planner-next-head">
-                <strong>${escapeHtml(L('Next step for this run', 'Próximo passo da run'))}</strong>
+                <strong>${escapeHtml(L('Next step for this run', 'Próximo passo do turno'))}</strong>
                 <span>${escapeHtml(L(`${epLabel} · ${profile.knownAxes}/4 persona axes detected`, `${epLabel} · ${profile.knownAxes}/4 eixos de persona detectados`))}</span>
             </div>
             <ul class="planner-next-groups">${groupHtml}</ul>
-            <div class="planner-next-foot">${escapeHtml(L('Filter buttons open the episode in the planner; option names come from the save checklists. Spoiler guard limits stay respected.', 'Os botões de filtro abrem o episódio no planejador; os nomes das opções vêm das checagens do save. Os limites do spoiler guard são respeitados.'))}</div>
+            <div class="planner-next-foot">${escapeHtml(L('Filter buttons open the episode in the planner; option names come from the save checklists. Spoiler guard limits stay respected.', 'Os botões de filtro abrem o episódio no planejador; os nomes das opções vêm das checagens do save. O bloqueio de spoiler continua valendo.'))}</div>
         </div>`;
     }
 
@@ -2160,7 +2160,7 @@
             ? L('Visi killed Shroud', 'Visi matou Shroud')
             : killed === 1 ? L('Killed Shroud', 'Matou Shroud') : killed === 0 ? L('Spared Shroud', 'Poupou Shroud') : L('Unknown', 'Desconhecido');
         const visiText = summary.visiGood === true ? L('Hero path', 'Caminho de herói') : summary.visiGood === false ? L('Villain path', 'Caminho de vilã') : L('Unknown', 'Desconhecido');
-        const alignmentLabel = summary.alignment.key === 'unknown' ? L('Unknown', 'Desconhecido') : summary.alignment.label;
+        const alignmentLabel = summary.alignment.key === 'unknown' ? L('Unknown', 'Desconhecido') : tr(summary.alignment.label || 'Unknown');
         const relationshipText = summary.relationship === 'Blonde Blazer (Mandy)'
             ? 'Blonde Blazer (Mandy)'
             : summary.relationship === 'Invisigal (Courtney)'
@@ -2178,12 +2178,12 @@
         const episodes = Object.keys(summary.choices?.byEpisode ?? {});
         const maxEpisode = Math.max(0, ...episodes.map(label => Number(String(label).replace(/\D/g, '')) || 0));
         const openSummary = L(
-            `Run still open — ${narrative.length} choices through Episode ${maxEpisode || '—'} · ${profile.knownAxes}/4 persona axes detected. The debrief closes at the Episode 8 finale.`,
-            `Run em andamento — ${narrative.length} escolhas até o Episódio ${maxEpisode || '—'} · ${profile.knownAxes}/4 eixos de persona detectados. O debrief fecha no final do Episódio 8.`
+            `Run still open through Episode ${maxEpisode || '—'}; this report closes at the Episode 8 finale.`,
+            `Turno em andamento até o Episódio ${maxEpisode || '—'}; este relatório fecha no final do Episódio 8.`
         );
         const completedSummary = L(
-            `Run closed with the ${alignmentLabel} ending${summary.relationship && summary.relationship !== 'None' ? ` and ${summary.relationship} route` : ''}. ${trophies.counts.earned} trophies confirmed from this save; ${catalog.untested} catalog options still unseen.`,
-            `Run fechada com o final ${alignmentLabel}${summary.relationship && summary.relationship !== 'None' ? ` e rota ${summary.relationship}` : ''}. ${trophies.counts.earned} troféus confirmados neste save; ${catalog.untested} opções do catálogo ainda não vistas.`
+            `Run closed with the ${alignmentLabel} ending${summary.relationship && summary.relationship !== 'None' ? ` and ${relationshipText} route` : ''}.`,
+            `Turno encerrado com final ${alignmentLabel}${summary.relationship && summary.relationship !== 'None' ? ` e rota ${relationshipText}` : ''}.`
         );
         const summaryLine = completed ? completedSummary : openSummary;
 
@@ -2201,41 +2201,68 @@
             }
             return `<button type="button" class="btn-mini debrief-action" data-jump-tab="dialogue-choices" data-open-planner="true" data-jump-episode="${episode}">${escapeHtml(L(`Open EP ${episode}`, `Abrir EP ${episode}`))}</button>`;
         };
+        const nextRow = row => `<li class="debrief-next-row"><span class="debrief-axis">${escapeHtml(row.axis)}</span><span class="debrief-next-text">${escapeHtml(row.episode ? `EP ${row.episode} · ${row.text}` : row.text)}</span>${row.episode ? plannerJump(row.episode) : ''}</li>`;
         const jumpButton = (tab, planner, label) => `<button type="button" class="btn-mini debrief-cta" data-jump-tab="${tab}"${planner ? ' data-open-planner="true"' : ''}>${escapeHtml(label)}</button>`;
         const progressHtml = !completed ? `<div class="debrief-progress">
-                <div class="debrief-progress-head"><span>${escapeHtml(L(`Choices logged through Episode ${maxEpisode || '—'}`, `Escolhas registradas até o Episódio ${maxEpisode || '—'}`))}</span><strong>${Math.min(8, maxEpisode)}/8</strong></div>
+                <div class="debrief-progress-head"><span>${escapeHtml(L('Run progress', 'Progresso do turno'))}</span><strong>EP ${Math.min(8, maxEpisode)}/8</strong></div>
                 <div class="analysis-meter"><span style="width:${Math.round((Math.min(8, maxEpisode) / 8) * 100)}%"></span></div>
-                <div class="debrief-progress-meta">${escapeHtml(L(`${narrative.length} narrative choices · ${profile.knownAxes}/4 persona axes detected`, `${narrative.length} escolhas narrativas · ${profile.knownAxes}/4 eixos de persona detectados`))}</div>
+                <div class="debrief-progress-meta">${escapeHtml(L(`${narrative.length} choices logged · ${profile.knownAxes}/4 persona axes detected`, `${narrative.length} escolhas registradas · ${profile.knownAxes}/4 eixos de persona detectados`))}</div>
             </div>` : '';
+        const nextTop = nextActions.slice(0, 3);
+        const nextRest = nextActions.slice(3);
         const nextHtml = !completed ? `<div class="debrief-next">
                 <div class="debrief-section-head">
-                    <h4 class="analysis-kicker">${L('Next moves for this run', 'Próximos passos desta run')}</h4>
+                    <h4 class="analysis-kicker">${L('Next moves for this run', 'Próximos passos do turno')}</h4>
                     ${jumpButton('dialogue-choices', true, L('Open full planner', 'Abrir planejador completo'))}
                 </div>
                 ${nextActions.length
-                    ? `<ul class="debrief-next-list">${nextActions.map(row => `<li class="debrief-next-row"><span class="debrief-axis">${escapeHtml(row.axis)}</span><span class="debrief-next-text">${escapeHtml(row.episode ? `EP ${row.episode} · ${row.text}` : row.text)}</span>${row.episode ? plannerJump(row.episode) : ''}</li>`).join('')}</ul>`
-                    : `<p class="analysis-copy">${escapeHtml(L('No pending checkpoints for future episodes. Play the next episode and reload the save to refresh this briefing.', 'Nenhum checkpoint pendente de episódios futuros. Jogue o próximo episódio e recarregue o save para atualizar este briefing.'))}</p>`}
+                    ? `<ul class="debrief-next-list">${nextTop.map(nextRow).join('')}</ul>${nextRest.length ? `<details class="debrief-more-actions"><summary>${escapeHtml(L(`Show all ${nextActions.length} next moves`, `Ver todos os ${nextActions.length} próximos passos`))}</summary><ul class="debrief-next-list">${nextRest.map(nextRow).join('')}</ul></details>` : ''}`
+                    : `<p class="analysis-copy">${escapeHtml(L('No pending checkpoints for future episodes. Play the next episode and reload the save to refresh this briefing.', 'Nenhum marco pendente nos próximos episódios. Jogue o próximo episódio e recarregue o save para atualizar o resumo.'))}</p>`}
             </div>` : '';
         const forks = completed ? buildReplayForks(summary, stats) : [];
+        const forkRow = fork => `<li><span class="debrief-axis">${escapeHtml(fork.episode)}</span><span><strong>${escapeHtml(tr(fork.label))}:</strong> ${escapeHtml(tr(fork.chosen))} <span class="debrief-alt">→ ${escapeHtml(tr(fork.alt))}</span></span></li>`;
+        const topForks = forks.slice(0, 3);
+        const restForks = forks.slice(3, 6);
         const postHtml = completed ? `<div class="debrief-post">
                 <div class="debrief-section-head">
-                    <h4 class="analysis-kicker">${L('Post-game // next run targets', 'Pós-jogo // alvos da próxima run')}</h4>
+                    <h4 class="analysis-kicker">${L('Post-game // next run targets', 'Pós-jogo // alvos do próximo turno')}</h4>
                 </div>
-                <p class="analysis-copy">${escapeHtml(L('Alternatives recorded on this save — use them as a checklist for the next shift.', 'Alternativas registradas neste save — use como checklist para o próximo turno.'))}</p>
+                <p class="analysis-copy">${escapeHtml(L('Flip these branches next shift to see what you missed.', 'Troque estes ramos no próximo turno para ver o que ficou de fora.'))}</p>
                 ${forks.length
-                    ? `<ul class="debrief-replay-list">${forks.slice(0, 6).map(fork => `<li><span class="debrief-axis">${escapeHtml(fork.episode)}</span><span><strong>${escapeHtml(tr(fork.label))}:</strong> ${escapeHtml(tr(fork.chosen))} <span class="debrief-alt">→ ${escapeHtml(tr(fork.alt))}</span></span></li>`).join('')}</ul>`
+                    ? `<ul class="debrief-replay-list">${topForks.map(forkRow).join('')}</ul>${restForks.length ? `<details class="debrief-more-actions"><summary>${escapeHtml(L(`Show ${restForks.length} more target${restForks.length === 1 ? '' : 's'}`, `Ver mais ${restForks.length} ${restForks.length === 1 ? 'alvo' : 'alvos'}`))}</summary><ul class="debrief-replay-list">${restForks.map(forkRow).join('')}</ul></details>` : ''}`
                     : `<p class="analysis-copy">${escapeHtml(L('No branch flags on file for replay targets.', 'Nenhuma flag de ramificação para alvos de replay.'))}</p>`}
                 <div class="debrief-cta-row">
-                    ${jumpButton('dialogue-choices', true, L('Plan the next run', 'Planejar a próxima run'))}
+                    ${jumpButton('dialogue-choices', true, L('Plan the next run', 'Planejar próximo turno'))}
                     ${jumpButton('trophy-case', false, L('See trophies', 'Ver troféus'))}
                     <button type="button" class="btn-mini debrief-cta" id="dashboardCompareBtn">${escapeHtml(L('Compare another save', 'Comparar outro save'))}</button>
                 </div>
             </div>` : '';
+
+        const mentorScore = summary.mentor.score;
+        const mentorThreshold = summary.mentor.threshold;
+        const mentorLine = mentorScore == null
+            ? `<span class="debrief-gate-line">${escapeHtml(L('Mentor —', 'Mentor —'))}</span>`
+            : `<span class="debrief-gate-line">Mentor ${mentorScore}/${mentorThreshold} <em class="${mentorScore >= mentorThreshold ? 'is-met' : 'is-short'}">${mentorScore >= mentorThreshold ? '✓' : `−${mentorThreshold - mentorScore}`}</em></span>`;
+        const sweetScore = summary.sweetExit.score;
+        const sweetThreshold = summary.sweetExit.threshold;
+        const sweetName = L('Invisigal chemistry', 'Química com a Visi');
+        const sweetLine = sweetScore == null
+            ? `<span class="debrief-gate-line">${escapeHtml(`${sweetName} —`)}</span>`
+            : `<span class="debrief-gate-line">${escapeHtml(sweetName)} ${sweetScore}/${sweetThreshold} <em class="${sweetScore >= sweetThreshold ? 'is-met' : 'is-short'}">${sweetScore >= sweetThreshold ? '✓' : `−${sweetThreshold - sweetScore}`}</em></span>`;
+        const fact = (label, value) => `<span class="debrief-fact"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</span>`;
+        const rarestText = rarest ? tr(cleanChoiceText(rarest.text)) : null;
+        const factsHtml = [
+            fact(L('Romance', 'Romance'), relationshipText),
+            fact(L('Team', 'Equipe'), teamChanges.join(' · ') || L('None', 'Nenhuma')),
+            fact(L('Persona', 'Persona'), profile.displayCode),
+            rarest ? fact(L('Rarest pick', 'Escolha mais rara'), `${rarestText} (${rarest.globalStats.percent}%)`) : '',
+        ].filter(Boolean).join('');
+
         return `<article class="analysis-card analysis-card--wide debrief-card" id="runDebriefCard">
             <div class="debrief-head">
                 <div>
-                    <h3 class="analysis-kicker">${L('Run debrief // final performance review', 'Debrief da run // avaliação final de desempenho')}</h3>
-                    <div class="analysis-headline">${completed ? L('Case closed', 'Caso encerrado') : L('Run in progress', 'Run em andamento')}</div>
+                    <h3 class="analysis-kicker">${L('Run debrief // final performance review', 'Resumo do turno // avaliação de desempenho')}</h3>
+                    <div class="analysis-headline">${completed ? L('Case closed', 'Turno encerrado') : L('Run in progress', 'Turno em andamento')}</div>
                     <p class="analysis-copy">${escapeHtml(summaryLine)}</p>
                 </div>
                 <div class="debrief-stamp${completed ? ' is-closed' : ''}">${L(completed ? 'FILE CLOSED' : 'OPEN FILE', completed ? 'ARQUIVO FECHADO' : 'ARQUIVO ABERTO')}</div>
@@ -2252,34 +2279,43 @@
                         `Herói ${summary.alignment.hero ?? '—'} / Anti-herói ${summary.alignment.antihero ?? '—'}`
                     )
                 )}
-                ${tile(
-                    L('Route gates', 'Metas de rota'),
-                    L(
-                        `Mentor ${summary.mentor.score ?? '—'}/${summary.mentor.threshold} · Sweet Exit ${summary.sweetExit.score ?? '—'}/${summary.sweetExit.threshold}`,
-                        `Mentor ${summary.mentor.score ?? '—'}/${summary.mentor.threshold} · Química com a Visi ${summary.sweetExit.score ?? '—'}/${summary.sweetExit.threshold}`
-                    ),
-                    L(
-                        'Mentor 40+ unlocks Hero Visi · Sweet Exit 5+ opens the Episode 7 locker-room scene',
-                        'Mentor 40+ libera o caminho de heroína da Visi · Química com a Visi 5+ libera a cena do vestiário no Ep. 7'
-                    )
-                )}
-                ${tile(L('Visi outcome', 'Resultado da Visi'), visiText, summary.visiOutcome || L('Not resolved', 'Não resolvido'))}
-                ${tile(L('Romance', 'Romance'), relationshipText, summary.relationship ? L('Route on file', 'Rota registrada') : L('No route', 'Sem rota'))}
-                ${tile(L('Shroud fate', 'Destino do Shroud'), shroudText, L('Finale ledger', 'Registro do final'))}
-                ${tile(L('Team changes', 'Mudanças na equipe'), teamChanges.join(' · ') || L('None', 'Nenhuma'), L('Roster ledger', 'Registro do time'))}
-                ${tile(L('Trophies derived', 'Troféus derivados'), `${trophies.counts.earned} / ${trophies.counts.total}`, L(`${trophies.counts.locked} locked · ${trophies.counts.unknown} not in save`, `${trophies.counts.locked} bloqueados · ${trophies.counts.unknown} fora do save`))}
-                ${tile(L('Catalog seen', 'Catálogo visto'), `${catalog.seen} / ${catalog.total}`, L(`${catalog.percent}% of options`, `${catalog.percent}% das opções`))}
-            </div>
-            ${renderRouteArchiveCard(summary, stats)}
-            <div class="debrief-verdict hr-verdict-card">
-                <h4 class="analysis-kicker">${L('SDN HR verdict', 'Veredito do RH SDN')}</h4>
-                <blockquote class="hr-verdict-text" id="hrVerdictText">${escapeHtml(currentHrVerdicts[0] ?? '')}</blockquote>
-                <div class="hr-verdict-actions">
-                    <button type="button" class="btn-mini" id="rerollVerdictBtn">↻ Re-roll HR verdict</button>
-                    <button type="button" class="btn-mini" id="copyDossierBtn">Copy dossier</button>
+                <div class="debrief-tile debrief-tile--gates">
+                    <span class="debrief-tile-label">${escapeHtml(L('Route gates', 'Metas de rota'))}</span>
+                    ${mentorLine}
+                    ${sweetLine}
                 </div>
+                ${tile(
+                    L('Visi outcome', 'Resultado da Visi'),
+                    visiText,
+                    L(`Shroud: ${shroudText}`, `Shroud: ${shroudText}`)
+                )}
+                ${tile(
+                    L('Collection', 'Coleção'),
+                    `${trophies.counts.earned}/${trophies.counts.total} ${L('trophies', 'troféus')}`,
+                    L(`${catalog.seen}/${catalog.total} catalog (${catalog.percent}%)`, `${catalog.seen}/${catalog.total} catálogo (${catalog.percent}%)`)
+                )}
             </div>
-            ${rarest ? `<div class="debrief-rarest"><span>${L('Rarest pick', 'Escolha mais rara')}</span><strong>${escapeHtml(cleanChoiceText(rarest.text))}</strong><em>${rarest.globalStats.percent}% ${L('of players', 'dos jogadores')}</em></div>` : ''}
+            <div class="debrief-facts">${factsHtml}</div>
+            <details class="debrief-more" id="debriefMore">
+                <summary class="debrief-more-summary">
+                    <span>
+                        <span class="analysis-kicker">${L('More dossier details', 'Mais detalhes do dossiê')}</span>
+                        <strong>${L('HR verdict and route archive', 'Veredito do RH e arquivo de rotas')}</strong>
+                    </span>
+                    <span class="profile-extras-toggle" aria-hidden="true"></span>
+                </summary>
+                <div class="debrief-more-body">
+                    <div class="debrief-verdict hr-verdict-card">
+                        <h4 class="analysis-kicker">${L('SDN HR verdict', 'Veredito do RH SDN')}</h4>
+                        <blockquote class="hr-verdict-text" id="hrVerdictText">${escapeHtml(currentHrVerdicts[0] ?? '')}</blockquote>
+                        <div class="hr-verdict-actions">
+                            <button type="button" class="btn-mini" id="rerollVerdictBtn">↻ Re-roll HR verdict</button>
+                            <button type="button" class="btn-mini" id="copyDossierBtn">Copy dossier</button>
+                        </div>
+                    </div>
+                    ${renderRouteArchiveCard(summary, stats)}
+                </div>
+            </details>
         </article>`;
     }
 
@@ -2298,12 +2334,12 @@
         </li>`).join('');
         return `<article class="analysis-card analysis-card--wide replay-card" id="replayRadarCard">
             <h3 class="analysis-kicker">${L('Replay radar // unseen paths', 'Radar de replay // caminhos não vistos')}</h3>
-            <p class="analysis-copy">${L('The major forks on file, plus how much of the catalog this run touched. Use it to pick the next shift.', 'Os principais forks registrados, e o quanto do catálogo esta run tocou. Use para escolher o próximo turno.')}</p>
+            <p class="analysis-copy">${L('The major forks on file, plus how much of the catalog this run touched. Use it to pick the next shift.', 'Os principais pontos de virada registrados e o quanto do catálogo este turno percorreu. Use para escolher o próximo turno.')}</p>
             ${forks.length ? `<ul class="replay-forks">${rows}</ul>` : `<div class="analysis-empty">${L('No branch flags found yet. The plot is still warming up.', 'Nenhuma flag de ramificação ainda. A trama está esquentando.')}</div>`}
             <div class="replay-progress">
                 <div class="replay-progress-head"><span>${L('Catalog seen', 'Catálogo visto')}</span><strong>${progress.seen} / ${progress.total} · ${progress.percent}%</strong></div>
                 <div class="analysis-meter"><span style="width:${progress.percent}%"></span></div>
-                <div class="analysis-split"><span>${L(`${progress.untested} options untested`, `${progress.untested} opções não testadas`)}</span><span>${L('One run never sees it all.', 'Uma run nunca vê tudo.')}</span></div>
+                <div class="analysis-split"><span>${L(`${progress.untested} options untested`, `${progress.untested} opções não testadas`)}</span><span>${L('One run never sees it all.', 'Um turno nunca vê tudo.')}</span></div>
             </div>
             <button type="button" class="btn-mini" data-jump-tab="dialogue-choices" data-open-planner="true">${L('Open Choice Planner', 'Abrir planejador de escolhas')}</button>
         </article>`;
@@ -2330,7 +2366,7 @@
         </li>`;
         return `<article class="analysis-card analysis-card--wide archive-card" id="routeArchiveCard">
             <h3 class="analysis-kicker">${L('Ending & route archive', 'Arquivo de finais e rotas')}</h3>
-            <p class="analysis-copy">${L('The verified outcomes on file. Your current run is flagged; the rest are the other folders worth pulling.', 'Os desfechos verificados. Sua run atual está marcada; o resto são as outras pastas que valem puxar.')}</p>
+            <p class="analysis-copy">${L('The verified outcomes on file. Your current run is flagged; the rest are the other folders worth pulling.', 'Os desfechos verificados. Seu turno atual está marcado; o resto são as outras pastas que valem puxar.')}</p>
             <div class="archive-grid">
                 <div>
                     <div class="archive-heading">${L('Robert ending', 'Final do Robert')}</div>
@@ -2372,7 +2408,7 @@
         }).join('');
         return `<details class="analysis-card analysis-card--wide recap-card" id="runRecapCard">
             <summary class="recap-summary">
-                <span><span class="analysis-kicker">${L('Run in 8 scenes', 'Run em 8 cenas')}</span><strong>${L('Story recap // open the case file', 'Resumo da história // abrir o caso')}</strong></span>
+                <span><span class="analysis-kicker">${L('Run in 8 scenes', 'Turno em 8 cenas')}</span><strong>${L('Story recap // open the case file', 'Resumo da história // abrir o caso')}</strong></span>
                 <span class="recap-toggle">${L('Open', 'Abrir')}</span>
             </summary>
             <div class="recap-grid">${episodeHtml}</div>
@@ -2444,9 +2480,9 @@
                 return `<button type="button" class="btn-mini trophy-action" data-jump-tab="dialogue-choices" data-open-planner="true">${escapeHtml(L('Open choice planner', 'Abrir planejador de escolhas'))}</button>`;
             }
             if (item.category === 'Story') {
-                return `<button type="button" class="btn-mini trophy-action" data-jump-tab="profile-analysis">${escapeHtml(L('Open run briefing', 'Abrir resumo da run'))}</button>`;
+                return `<button type="button" class="btn-mini trophy-action" data-jump-tab="profile-analysis">${escapeHtml(L('Open shift summary', 'Abrir resumo do turno'))}</button>`;
             }
-            return `<span class="trophy-live-note">${escapeHtml(L('Live gameplay event — not fully derivable from save', 'Evento de gameplay ao vivo — não totalmente derivável do save'))}</span><button type="button" class="btn-mini trophy-action" data-jump-tab="profile-analysis">${escapeHtml(L('Open run briefing', 'Abrir resumo da run'))}</button>`;
+            return `<span class="trophy-live-note">${escapeHtml(L('Live gameplay trophy — the save alone cannot confirm it', 'Troféu de gameplay ao vivo — o save sozinho não confirma'))}</span><button type="button" class="btn-mini trophy-action" data-jump-tab="profile-analysis">${escapeHtml(L('Open shift summary', 'Abrir resumo do turno'))}</button>`;
         };
         const card = item => `<article class="trophy-card trophy-card--${item.status}" data-trophy-id="${escapeHtml(item.id)}">
                 <div class="trophy-medal" aria-hidden="true">${statusSymbols[item.status] ?? '?'}</div>
@@ -2471,9 +2507,15 @@
                 : trophyFilter === 'earned' || trophyFilter === 'locked'
                     ? knownItems.filter(item => item.status === trophyFilter)
                     : knownItems;
+        const visibleLimit = 6;
+        const visibleTrophies = filtered.slice(0, visibleLimit);
+        const extraTrophies = filtered.slice(visibleLimit);
         const cards = filtered.length
-            ? filtered.map(card).join('')
+            ? visibleTrophies.map(card).join('')
             : `<div class="analysis-empty">${L('No trophies in this filter.', 'Nenhum troféu neste filtro.')}</div>`;
+        const extraCards = extraTrophies.length
+            ? `<details class="trophy-more"><summary>${escapeHtml(L(`Show all ${filtered.length} trophies (+${extraTrophies.length})`, `Ver todos os ${filtered.length} troféus (+${extraTrophies.length})`))}</summary><div class="trophy-grid">${extraTrophies.map(card).join('')}</div></details>`
+            : '';
         const unknownDetails = (trophyFilter === 'known') && unknownItems.length
             ? `<details class="trophy-unknown-details"><summary>${escapeHtml(L(`Not in save (${counts.unknown})`, `Fora do save (${counts.unknown})`))}</summary><div class="trophy-grid">${unknownItems.map(card).join('')}</div></details>`
             : '';
@@ -2498,6 +2540,7 @@
                 ${filterButton('unknown', L('Not in save', 'Fora do save'), counts.unknown)}
             </div>
             <div class="trophy-grid" id="trophyGrid">${cards}</div>
+            ${extraCards}
             ${unknownDetails}
             <div class="trophy-footnote">${L('Platinum requires all 35 other achievements. Community-choice and timed gameplay trophies depend on live game state, so the save alone cannot confirm them.', 'O platina exige as outras 35 conquistas. Troféus de escolha comunitária e eventos com tempo dependem do estado ao vivo do jogo, então o save sozinho não confirma.')}</div>`;
     }
@@ -2997,8 +3040,8 @@
             </div>
             <div class="compare-grid">
                 <div>
-                    <div class="analysis-kicker">${L('Changed stats', 'Stats alterados')}</div>
-                    ${changedStats.length ? `<div class="table-scroll"><table class="compare-table"><thead><tr><th>${L('Stat', 'Estatística')}</th><th>${L('Current', 'Atual')}</th><th>${L('Other', 'Outro')}</th></tr></thead><tbody>${statRows}</tbody></table></div>` : `<div class="analysis-empty">${L('No stat differences. Eerily consistent.', 'Nenhuma diferença de stats. Estranhamente consistente.')}</div>`}
+                    <div class="analysis-kicker">${L('Changed stats', 'Estatísticas alteradas')}</div>
+                    ${changedStats.length ? `<div class="table-scroll"><table class="compare-table"><thead><tr><th>${L('Stat', 'Estatística')}</th><th>${L('Current', 'Atual')}</th><th>${L('Other', 'Outro')}</th></tr></thead><tbody>${statRows}</tbody></table></div>` : `<div class="analysis-empty">${L('No stat differences. Eerily consistent.', 'Nenhuma diferença nas estatísticas. Estranhamente consistente.')}</div>`}
                 </div>
                 <div>
                     <div class="analysis-kicker">${L('Only in', 'Só em')} ${escapeHtml(compareSave.fileName)}</div>

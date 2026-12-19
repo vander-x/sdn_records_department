@@ -29,7 +29,7 @@ assert.doesNotMatch(tickerTag, /aria-live|role="status"/, 'ticker must not be a 
 
 // Localized strings for previously leaked runtime states.
 assert.match(app, /L\('Save comparison', 'Comparação de saves'\)/);
-assert.match(app, /L\('Changed stats', 'Stats alterados'\)/);
+assert.match(app, /L\('Changed stats', 'Estatísticas alteradas'\)/);
 assert.match(app, /L\('Only in current save', 'Só no save atual'\)/);
 assert.match(app, /L\('No career records on file\. Someone filed them under “later\.”', 'Nenhum registro de carreira no arquivo\. Alguém arquivou tudo em “depois”\.'\)/);
 assert.match(app, /L\('No records match\. Try a less creative filter\.', 'Nenhum registro corresponde\. Tente um filtro menos criativo\.'\)/);
@@ -59,5 +59,9 @@ assert.doesNotMatch(css, /\.what-if-/, 'dead what-if CSS should be gone');
 assert.match(app, /trophy-filter.*data-trophy-filter="\$\{value\}"|data-trophy-filter=/);
 assert.match(app, /trophyFilter === 'missing'/, 'trophy missing filter should exist');
 assert.match(app, /trophy-action/, 'trophies need actionable buttons');
+assert.match(app, /Resumo do turno \/\/ avaliação de desempenho/, 'dashboard copy should use natural PT shift wording');
+assert.doesNotMatch(app, /Debrief da run|Leanou/, 'anglicisms/awkward PT copy should not return');
+const ptKeys = [...pt.matchAll(/^\s{4}"((?:[^"\\]|\\.)+)":/gm)].map(m => m[1]);
+assert.equal(new Set(ptKeys).size, ptKeys.length, 'pt_ui_texts must not contain duplicate keys');
 
-console.log('ok: ui quality checks passed (ids, a11y hooks, i18n leaks, touch/typography)');
+console.log('ok: ui quality checks passed (ids, a11y hooks, i18n leaks, touch/typography, copy)');

@@ -28,6 +28,12 @@ try {
         progress: document.querySelector('.debrief-progress-head strong')?.textContent || '',
         nextButtons: [...document.querySelectorAll('#runDebriefCard .debrief-next [data-jump-episode]')].map(b => b.dataset.jumpEpisode),
         lockedChoiceActions: document.querySelectorAll('.trophy-card--locked .trophy-action[data-open-planner="true"]').length,
+        kpiTiles: document.querySelectorAll('#runDebriefCard .debrief-grid .debrief-tile').length,
+        facts: document.querySelectorAll('#runDebriefCard .debrief-facts .debrief-fact').length,
+        moreClosed: !document.getElementById('debriefMore')?.open,
+        visibleNextRows: document.querySelectorAll('#runDebriefCard .debrief-next > .debrief-next-list > .debrief-next-row').length,
+        extraNextDetails: Boolean(document.querySelector('#runDebriefCard .debrief-next .debrief-more-actions')),
+        visibleTrophyCards: document.querySelectorAll('#trophyGrid .trophy-card').length,
     })`));
     assert.equal(mid.activeTab, 'profile-analysis', 'Summary tab should be default');
     assert.equal(mid.hasNext, true, 'mid-run dashboard missing next steps');
@@ -37,6 +43,12 @@ try {
     assert.equal(mid.personaCardExists, true, 'persona card should remain in DOM inside details');
     assert.equal(mid.duplicateExtras, false, 'duplicate rarest card should be gone');
     assert.ok(mid.nextButtons.includes('5'), `expected an EP 5 action, got ${mid.nextButtons}`);
+    assert.equal(mid.kpiTiles, 4, 'summary should show 4 executive KPI tiles');
+    assert.ok(mid.facts >= 3, `summary facts strip too short: ${mid.facts}`);
+    assert.equal(mid.moreClosed, true, 'detailed dossier should start collapsed');
+    assert.ok(mid.visibleNextRows >= 1 && mid.visibleNextRows <= 3, `next moves should be capped at 3, got ${mid.visibleNextRows}`);
+    assert.equal(mid.extraNextDetails, true, 'extra next moves should live in a disclosure');
+    assert.ok(mid.visibleTrophyCards <= 6, `trophy grid should cap first view at 6, got ${mid.visibleTrophyCards}`);
 
     await page.evalJs(`document.querySelector('#runDebriefCard .debrief-next [data-jump-episode="5"]')?.click()`);
     await wait(400);
@@ -105,6 +117,10 @@ try {
         ctas: document.querySelectorAll('#runDebriefCard .debrief-post .debrief-cta').length,
         replayRows: document.querySelectorAll('#runDebriefCard .debrief-replay-list li').length,
         hasCompare: Boolean(document.getElementById('dashboardCompareBtn')),
+        kpiTiles: document.querySelectorAll('#runDebriefCard .debrief-grid .debrief-tile').length,
+        visibleReplayRows: document.querySelectorAll('#runDebriefCard .debrief-post > .debrief-replay-list > li').length,
+        extraReplayDetails: Boolean(document.querySelector('#runDebriefCard .debrief-post .debrief-more-actions')),
+        moreClosed: !document.getElementById('debriefMore')?.open,
     })`));
     assert.equal(post.activeTab, 'profile-analysis');
     assert.equal(post.hasPost, true, 'post-game dashboard section missing');
@@ -113,6 +129,10 @@ try {
     assert.ok(post.ctas >= 3, `expected >=3 post-game CTAs, got ${post.ctas}`);
     assert.ok(post.replayRows > 0, 'post-game replay targets should list forks');
     assert.equal(post.hasCompare, true, 'post-game compare CTA missing');
+    assert.equal(post.kpiTiles, 4, 'post-game summary should show 4 KPI tiles');
+    assert.ok(post.visibleReplayRows >= 1 && post.visibleReplayRows <= 3, `post-game targets should cap at 3, got ${post.visibleReplayRows}`);
+    assert.equal(post.extraReplayDetails, true, 'extra replay targets should live in a disclosure');
+    assert.equal(post.moreClosed, true, 'post-game dossier details should start collapsed');
     await page.evalJs(`document.getElementById('runDebriefCard')?.scrollIntoView({ block: 'start' })`);
     await wait(150);
     await page.screenshot(path.join(artifactsDir, 'postgame-desktop.png'));
