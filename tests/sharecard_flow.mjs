@@ -91,6 +91,7 @@ try {
     assert.ok(pt.texts.includes('VEREDITO DO RH SDN'), 'PT verdict label missing');
     assert.ok(pt.texts.some(text => text.includes('Troféus')), 'PT trophy line missing');
     assert.ok(pt.texts.some(text => text.includes('Leitura local')), 'PT local-only note missing');
+    assert.ok(pt.texts.some(text => text.includes('QUÍMICA COM A VISI')), `PT Sweet Exit label missing: ${pt.texts.slice(0, 20)}`);
     assert.ok(pt.texts.some(text => text.includes('Análise local feita por fã')), 'PT footer missing');
     assert.ok(pt.texts.some(text => /Herói de verdade|HERÓI DE VERDADE/i.test(text)), `PT ending title missing: ${pt.texts.slice(0, 12)}`);
     assert.ok(!pt.texts.includes('SDN HR VERDICT'), 'PT card leaked EN verdict heading');

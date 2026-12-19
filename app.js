@@ -431,6 +431,9 @@
             const val = stats['NV_SweetExitCounter'];
             sweetExitEl.textContent = val ?? '—';
             sweetExitEl.className = 'field-value' + (val == null ? '' : val >= SWEET_EXIT_THRESHOLD ? ' field-stat-good' : ' field-stat-warn');
+            sweetExitEl.title = uiLanguage === 'pt-BR'
+                ? 'Sweet Exit: química com a Visi; 5+ libera a cena do vestiário no Ep. 7 (Cond_Sweet_Exit_Available)'
+                : 'Sweet Exit: chemistry with Invisigal; 5+ unlocks the Episode 7 locker-room scene (Cond_Sweet_Exit_Available)';
         }
 
         const relEl = document.getElementById('pf-relationship');
@@ -1065,7 +1068,7 @@
             </div>
         </div>
         <div class="romance-diagnostic">
-            <div class="romance-metric"><span>Sweet Exit</span><strong>${route.sweet ?? '—'} / ${SWEET_EXIT_THRESHOLD}</strong></div>
+            <div class="romance-metric" title="${escapeHtml(L('Sweet Exit is the chemistry counter with Invisigal; 5+ unlocks the Episode 7 locker-room scene.', 'Sweet Exit é a química com a Visi; 5+ libera a cena do vestiário no Ep. 7.'))}"><span>${escapeHtml(L('Sweet Exit', 'Química com a Visi (Sweet Exit)'))}</span><strong>${route.sweet ?? '—'} / ${SWEET_EXIT_THRESHOLD}</strong></div>
             <div class="romance-metric"><span>${escapeHtml(L('Leaned In', 'Retribuiu o beijo (Visi)'))}</span><strong>${route.leanedIn ? L('YES', 'SIM') : L('NO', 'NÃO')}</strong></div>
         </div>`;
 
@@ -1914,7 +1917,7 @@
             lines.push(`Confiança na equipe ${behavior.trust.done.length}/${behavior.trust.total}. Você é oficialmente uma “pessoa de relações”, que em RH significa “pare de compartilhar seus sentimentos”.`);
         }
         if (sweetExit.score != null && sweetExit.score >= sweetExit.threshold && relationship !== 'Invisigal (Courtney)') {
-            lines.push(`Sweet Exit ${sweetExit.score}: tensão romântica suficiente para uma série de streaming, e mesmo assim aqui estamos.`);
+            lines.push(`Química com a Visi (Sweet Exit) ${sweetExit.score}: tensão romântica suficiente para uma série de streaming, e mesmo assim aqui estamos.`);
         }
         if (choices.narrative > 0) {
             lines.push(`${choices.narrative} escolhas de diálogo registradas. Você usa essa roda de diálogo como se tivesse cartão fidelidade.`);
@@ -2251,8 +2254,14 @@
                 )}
                 ${tile(
                     L('Route gates', 'Metas de rota'),
-                    `Mentor ${summary.mentor.score ?? '—'}/${summary.mentor.threshold} · Sweet ${summary.sweetExit.score ?? '—'}/${summary.sweetExit.threshold}`,
-                    L('Mentor 40+ unlocks Hero Visi · Sweet Exit 5+ enables the check', 'Mentor 40+ libera Visi heroína · Sweet Exit 5+ habilita o teste')
+                    L(
+                        `Mentor ${summary.mentor.score ?? '—'}/${summary.mentor.threshold} · Sweet Exit ${summary.sweetExit.score ?? '—'}/${summary.sweetExit.threshold}`,
+                        `Mentor ${summary.mentor.score ?? '—'}/${summary.mentor.threshold} · Química com a Visi ${summary.sweetExit.score ?? '—'}/${summary.sweetExit.threshold}`
+                    ),
+                    L(
+                        'Mentor 40+ unlocks Hero Visi · Sweet Exit 5+ opens the Episode 7 locker-room scene',
+                        'Mentor 40+ libera o caminho de heroína da Visi · Química com a Visi 5+ libera a cena do vestiário no Ep. 7'
+                    )
                 )}
                 ${tile(L('Visi outcome', 'Resultado da Visi'), visiText, summary.visiOutcome || L('Not resolved', 'Não resolvido'))}
                 ${tile(L('Romance', 'Romance'), relationshipText, summary.relationship ? L('Route on file', 'Rota registrada') : L('No route', 'Sem rota'))}
@@ -2859,7 +2868,7 @@
             };
             const rowsY = [300, 354, 408];
             block(L('Hero / Antihero', 'Herói / Anti-herói'), `${s.alignment.hero ?? '—'} / ${s.alignment.antihero ?? '—'}`, 78, rowsY[0]);
-            block(L('Mentor / Sweet Exit', 'Nota de Mentor / Sweet Exit'), `${s.mentor.score ?? '—'}/${s.mentor.threshold} · ${s.sweetExit.score ?? '—'}/${s.sweetExit.threshold}`, 384, rowsY[0]);
+            block(L('Mentor / Sweet Exit', 'Nota de Mentor / Química com a Visi'), `${s.mentor.score ?? '—'}/${s.mentor.threshold} · ${s.sweetExit.score ?? '—'}/${s.sweetExit.threshold}`, 384, rowsY[0]);
             block(L('Romance', 'Romance'), relationshipText, 78, rowsY[1]);
             block(L('Visi outcome', 'Resultado da Visi'), visiText, 384, rowsY[1]);
             block(L('Shroud fate', 'Destino do Shroud'), shroudText, 78, rowsY[2]);
@@ -3180,7 +3189,7 @@
             eject: '&#x23CF; Ejetar',
             dept: 'Departamento de Registros SDN : Divisão de Pessoal',
             paperTitle: 'FICHA DE PESSOAL',
-            labels: ['Nota de Mentor', 'Herói / Anti-herói', 'Sweet Exit', 'Desligamentos', 'Novas Contratações', 'Relacionamentos Internos'],
+            labels: ['Nota de Mentor', 'Herói / Anti-herói', 'Química com a Visi (Sweet Exit)', 'Desligamentos', 'Novas Contratações', 'Relacionamentos Internos'],
             tabs: { 'career-milestones': 'Carreira', interpersonal: 'Interpessoal', 'profile-analysis': 'Resumo', 'trophy-case': 'Troféus', 'dialogue-choices': 'Escolhas', 'official-use-only': 'Avançado' },
             modeMine: 'Minhas escolhas',
             modePlanner: 'Catálogo completo',
