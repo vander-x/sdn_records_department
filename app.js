@@ -344,6 +344,8 @@
             const loadedMsg = uiLanguage === 'pt-BR'
                 ? `Save carregado: ${file.name}.`
                 : `Save loaded: ${file.name}.`;
+            const summaryTab = document.querySelector('.paper-tab[data-tab="profile-analysis"]');
+            if (summaryTab) activateTab(summaryTab);
             announceStatus(loadedMsg);
             paperTitle?.focus({ preventScroll: true });
         } catch (err) {
@@ -636,7 +638,7 @@
         showToast(`File stamped: ${PROFILE_STAMPS[profileStampIndex]}. Legally binding-ish.`, 1800);
     }
 
-    function jumpToProfileTab(tabName, sortMode) {
+    function jumpToProfileTab(tabName, sortMode, openPlanner = false, episode = null) {
         const tab = document.querySelector(`.paper-tab[data-tab="${tabName}"]`);
         if (tab && typeof activateTab === 'function') {
             activateTab(tab);
@@ -646,7 +648,20 @@
             choiceSort.value = sortMode;
             renderChoicesList();
         }
-        const target = document.querySelector('.paper-records');
+        if (openPlanner && plannerMode) {
+            plannerMode.checked = true;
+            selectedChoiceEpisode = Number.isFinite(episode) && episode > 0 ? episode : 'all';
+            if (choiceSearch) choiceSearch.value = '';
+            if (choiceSpeakerFilter) choiceSpeakerFilter.value = 'all';
+            syncChoiceModeButtons();
+            renderChoiceSpeakerFilter();
+            renderChoiceEpisodeFilters();
+            renderChoicesContextSummary();
+            renderChoicesList();
+        }
+        const target = openPlanner
+            ? document.getElementById('tab-dialogue-choices')
+            : document.querySelector('.paper-records');
         if (target) {
             const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
             target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
@@ -1393,8 +1408,8 @@
         return plannerEntries;
     }
 
-    function buildPlannerNextStepHtml() {
-        if (!allStats || !Object.keys(allStats).length) return '';
+    function collectNextStepGroups() {
+        if (!allStats || !Object.keys(allStats).length) return null;
         const pt = uiLanguage === 'pt-BR';
         const L = (en, ptText) => pt ? ptText : en;
         const tr = text => pt ? translateCoreText(text) : text;
@@ -1404,45 +1419,36 @@
         const saveEpisodes = (allChoices ?? []).map(choice => Number(choice.episode) || 0);
         const maxSaveEpisode = Math.max(0, ...saveEpisodes);
         const axisByKey = Object.fromEntries(profile.axes.map(axis => [axis.key, axis]));
-        const filterButton = episode => {
-            const allowed = spoilerGuardEpisode === 'all' || episode <= spoilerGuardEpisode;
-            if (!allowed) {
-                return `<span class="planner-next-locked">${escapeHtml(L(`raise spoiler guard to EP ${episode}`, `aumente o spoiler guard até EP ${episode}`))}</span>`;
-            }
-            return `<button type="button" class="btn-mini planner-next-btn" data-planner-episode="${episode}">${escapeHtml(L('Filter', 'Filtrar'))}</button>`;
-        };
-        const checkRows = checks => {
+        const groups = [];
+        const addCheckGroup = (axis, checks, titleEn, titlePt) => {
             const rows = [];
             const past = [];
             for (const check of checks) {
                 if (allStats[check.key] != null) continue;
                 const episode = JOURNEY_FLAG_EPISODE[check.key];
                 if (!episode) continue;
-                const pair = `${tr(check.label)} / ${tr(check.against)}`;
-                if (episode <= maxSaveEpisode) {
-                    past.push(`EP ${episode} · ${pair}`);
-                    continue;
-                }
-                rows.push(`<li class="planner-next-action">
-                    <span class="planner-next-ep">EP ${episode}</span>
-                    <span class="planner-next-text">${escapeHtml(pair)}</span>
-                    ${filterButton(episode)}
-                </li>`);
+                const item = { episode, text: `${tr(check.label)} / ${tr(check.against)}` };
+                if (episode <= maxSaveEpisode) past.push(item);
+                else rows.push(item);
             }
-            if (past.length) {
-                const list = past.join(' · ');
-                rows.push(`<li class="planner-next-missed">${escapeHtml(L(`Not recorded earlier in this run (replay only): ${list}`, `Não registrado antes nesta run (só em replay): ${list}`))}</li>`);
-            }
-            return rows;
+            if (rows.length || past.length) groups.push({ axis, title: L(titleEn, titlePt), rows, past });
         };
-        const groups = [];
-        const eiRows = checkRows(PROFILE_CHECK_GROUPS.trust);
-        if (eiRows.length) {
-            groups.push(`<li class="planner-next-group"><span class="planner-next-axis">E/I</span><div class="planner-next-body"><strong>${escapeHtml(L('Team trust — squad vs solo', 'Confiança na equipe — time vs solo'))}</strong><ul class="planner-next-actions">${eiRows.join('')}</ul></div></li>`);
-        }
+        addCheckGroup('E/I', PROFILE_CHECK_GROUPS.trust, 'Team trust — squad vs solo', 'Confiança na equipe — time vs solo');
         const sn = axisByKey.SN;
         if (sn.side === '?' || sn.provisional) {
-            groups.push(`<li class="planner-next-group"><span class="planner-next-axis">S/N</span><div class="planner-next-body"><strong>${escapeHtml(L('Crowd vs contrarian', 'Maioria vs contrário'))}</strong><ul class="planner-next-actions"><li class="planner-next-action"><span class="planner-next-text">${escapeHtml(L(`Rated dialogue choices are what count here — ${sn.ratedNeeded} more rated pick${sn.ratedNeeded === 1 ? '' : 's'} to lock the tendency.`, `Aqui contam escolhas de diálogo avaliadas — faltam ${sn.ratedNeeded} ${sn.ratedNeeded === 1 ? 'escolha avaliada' : 'escolhas avaliadas'} para fechar a tendência.`))}</span></li></ul></div></li>`);
+            const needed = sn.ratedNeeded;
+            groups.push({
+                axis: 'S/N',
+                title: L('Crowd vs contrarian', 'Maioria vs contrário'),
+                rows: [{
+                    episode: null,
+                    text: L(
+                        `Rated dialogue choices are what count here — ${needed} more rated pick${needed === 1 ? '' : 's'} to lock the tendency.`,
+                        `Aqui contam escolhas de diálogo avaliadas — faltam ${needed} ${needed === 1 ? 'escolha avaliada' : 'escolhas avaliadas'} para fechar a tendência.`
+                    ),
+                }],
+                past: [],
+            });
         }
         const tf = axisByKey.TF;
         if (tf.tied || tf.side === '?') {
@@ -1453,20 +1459,49 @@
             const tfText = tf.tied
                 ? L(`Hero ${tf.hero} and Antihero ${tf.antihero} are tied. One alignment point breaks it; ${finale} also settles T vs F.`, `Herói ${tf.hero} e Anti-herói ${tf.antihero} estão empatados. Um ponto de alinhamento desempata; ${finale} também decide T vs F.`)
                 : L(`Hero/Antihero counters and Shroud outcome are not in this save. Alignment choices and ${finale} settle T vs F.`, `Contadores de Herói/Anti-herói e o destino do Shroud não estão neste save. Escolhas de alinhamento e ${finale} decidem T vs F.`);
-            groups.push(`<li class="planner-next-group"><span class="planner-next-axis">T/F</span><div class="planner-next-body"><strong>${escapeHtml(L('Pragmatic vs compassionate', 'Pragmático vs compassivo'))}</strong><ul class="planner-next-actions"><li class="planner-next-action">${shroudEpisode ? `<span class="planner-next-ep">EP ${shroudEpisode}</span>` : ''}<span class="planner-next-text">${escapeHtml(tfText)}</span>${shroudEpisode ? filterButton(shroudEpisode) : ''}</li></ul></div></li>`);
+            groups.push({
+                axis: 'T/F',
+                title: L('Pragmatic vs compassionate', 'Pragmático vs compassivo'),
+                rows: [{ episode: shroudEpisode || null, text: tfText }],
+                past: [],
+            });
         }
-        const jpRows = checkRows(PROFILE_CHECK_GROUPS.impulse);
-        if (jpRows.length) {
-            groups.push(`<li class="planner-next-group"><span class="planner-next-axis">J/P</span><div class="planner-next-body"><strong>${escapeHtml(L('Impulse under pressure — measured vs impulsive', 'Impulso sob pressão — medido vs impulsivo'))}</strong><ul class="planner-next-actions">${jpRows.join('')}</ul></div></li>`);
-        }
-        if (!groups.length) return '';
+        addCheckGroup('J/P', PROFILE_CHECK_GROUPS.impulse, 'Impulse under pressure — measured vs impulsive', 'Impulso sob pressão — medido vs impulsivo');
+        return { profile, maxSaveEpisode, groups };
+    }
+
+    function buildPlannerNextStepHtml() {
+        const data = collectNextStepGroups();
+        if (!data || !data.groups.length) return '';
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
+        const { profile, maxSaveEpisode, groups } = data;
+        const filterButton = episode => {
+            const allowed = spoilerGuardEpisode === 'all' || episode <= spoilerGuardEpisode;
+            if (!allowed) {
+                return `<span class="planner-next-locked">${escapeHtml(L(`raise spoiler guard to EP ${episode}`, `aumente o spoiler guard até EP ${episode}`))}</span>`;
+            }
+            return `<button type="button" class="btn-mini planner-next-btn" data-planner-episode="${episode}">${escapeHtml(L('Filter', 'Filtrar'))}</button>`;
+        };
+        const groupHtml = groups.map(group => {
+            const rows = group.rows.map(row => `<li class="planner-next-action">
+                ${row.episode ? `<span class="planner-next-ep">EP ${row.episode}</span>` : ''}
+                <span class="planner-next-text">${escapeHtml(row.text)}</span>
+                ${row.episode ? filterButton(row.episode) : ''}
+            </li>`);
+            if (group.past.length) {
+                const list = group.past.map(row => `EP ${row.episode} · ${row.text}`).join(' · ');
+                rows.push(`<li class="planner-next-missed">${escapeHtml(L(`Not recorded earlier in this run (replay only): ${list}`, `Não registrado antes nesta run (só em replay): ${list}`))}</li>`);
+            }
+            return `<li class="planner-next-group"><span class="planner-next-axis">${escapeHtml(group.axis)}</span><div class="planner-next-body"><strong>${escapeHtml(group.title)}</strong><ul class="planner-next-actions">${rows.join('')}</ul></div></li>`;
+        }).join('');
         const epLabel = maxSaveEpisode ? L(`save through EP ${maxSaveEpisode}`, `save até o EP ${maxSaveEpisode}`) : L('no episode data', 'sem dados de episódio');
         return `<div class="planner-next-step" id="plannerNextStep">
             <div class="planner-next-head">
                 <strong>${escapeHtml(L('Next step for this run', 'Próximo passo da run'))}</strong>
                 <span>${escapeHtml(L(`${epLabel} · ${profile.knownAxes}/4 persona axes detected`, `${epLabel} · ${profile.knownAxes}/4 eixos de persona detectados`))}</span>
             </div>
-            <ul class="planner-next-groups">${groups.join('')}</ul>
+            <ul class="planner-next-groups">${groupHtml}</ul>
             <div class="planner-next-foot">${escapeHtml(L('Filter buttons open the episode in the planner; option names come from the save checklists. Spoiler guard limits stay respected.', 'Os botões de filtro abrem o episódio no planejador; os nomes das opções vêm das checagens do save. Os limites do spoiler guard são respeitados.'))}</div>
         </div>`;
     }
@@ -1954,61 +1989,6 @@
             );
     }
 
-    function buildRarityRoasts(choices) {
-        const withPercent = getRarestChoices(choices);
-        if (!withPercent.length) {
-            return ['Global pick rates are unavailable for this save. HR cannot judge you statistically. Yet.'];
-        }
-        const rarest = withPercent[0];
-        const avg = Math.round(withPercent.reduce((sum, c) => sum + c.globalStats.percent, 0) / withPercent.length);
-        const ultraRare = withPercent.filter(c => c.globalStats.percent <= 5).length;
-        const rare = withPercent.filter(c => c.globalStats.percent <= 10).length;
-        const lines = [
-            `Rarest call: “${cleanChoiceText(rarest.text)}” — only ${rarest.globalStats.percent}% of players went there.`,
-        ];
-        if (ultraRare > 0) {
-            lines.push(`You made ${ultraRare} pick${ultraRare === 1 ? '' : 's'} chosen by 5% or fewer of players. The focus group has asked for a restraining order.`);
-        } else if (rare > 0) {
-            lines.push(`${rare} of your picks sit at 10% or below. Contrarian, but with a very tidy paper trail.`);
-        }
-        if (avg <= 10) {
-            lines.push(`Average pick rate: ${avg}%. You treat “popular” like a warning label.`);
-        } else if (avg >= 45) {
-            lines.push(`Average pick rate: ${avg}%. You are the voice of the people, which explains the committee meetings.`);
-        } else {
-            lines.push(`Average pick rate: ${avg}%. Balanced enough to blend in; rare enough to need an alibi.`);
-        }
-        return lines;
-    }
-
-    function renderRarestCard(choices) {
-        const ranked = getRarestChoices(choices);
-        if (!ranked.length) return '';
-        const rows = ranked.slice(0, 5).map((choice, index) => {
-            const meta = [
-                `EP ${choice.episode || '—'}`,
-                choice.speaker ? formatSpeaker(choice.speaker) : null,
-            ].filter(Boolean).join(' · ');
-            return `<li class="rarest-item">
-                <span class="rarest-rank">#${index + 1}</span>
-                <span class="rarest-main">
-                    <span class="rarest-choice">${escapeHtml(cleanChoiceText(choice.text))}</span>
-                    <span class="rarest-meta">${escapeHtml(meta)}</span>
-                </span>
-                <span class="rarest-pct">${choice.globalStats.percent}%</span>
-            </li>`;
-        }).join('');
-        const roasts = buildRarityRoasts(choices);
-        return `<article class="analysis-card analysis-card--wide rarest-card" id="rarestCard">
-            <h3 class="analysis-kicker">Rarest picks &amp; HR roasts</h3>
-            <p class="analysis-copy">Lowest global pick rates in your transcript (static snapshot). These rooms were quiet for a reason.</p>
-            <div class="rarest-grid">
-                <ol class="rarest-list">${rows}</ol>
-                <ul class="analysis-insights rarest-roasts">${roasts.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
-            </div>
-        </article>`;
-    }
-
     function renderPlayerProfileCard(summary, stats, choices) {
         const pt = uiLanguage === 'pt-BR';
         const L = (en, ptText) => pt ? ptText : en;
@@ -2116,65 +2096,6 @@
                 ${rest > 0 ? `<span class="player-candidate-more">${escapeHtml(L(`+${rest} more`, `+${rest} outros`))}</span>` : ''}
             </div>`;
         })() : '';
-        const runNotes = [];
-        for (const axis of profile.axes) {
-            if (axis.key === 'EI') {
-                if (axis.side === '?') {
-                    runNotes.push(L(
-                        'Team trust (E/I): no trust checks in this save yet. Trust calls (fist bump, identity reveal, trusting Invisigal, covering for Visi) record the signal.',
-                        'Confiança na equipe (E/I): ainda sem checagens de confiança no save. Soquinho, revelar a identidade, confiar na Invisigal e cobrir a Visi registram o sinal.'
-                    ));
-                } else if (axis.checksSeen < axis.checksTotal) {
-                    const missing = axis.checksTotal - axis.checksSeen;
-                    runNotes.push(L(
-                        `${axis.checksSeen}/${axis.checksTotal} trust checks on file — ${missing} still missing; later trust calls can still move E/I.`,
-                        `${axis.checksSeen}/${axis.checksTotal} checagens de confiança no arquivo — ainda faltam ${missing}; chamadas de confiança mais à frente ainda podem mover E/I.`
-                    ));
-                }
-            } else if (axis.key === 'SN') {
-                if (axis.side === '?') {
-                    runNotes.push(L(
-                        'Crowd vs contrarian (S/N): no rated picks yet. Dialogue choices with global stats unlock this axis (needs 3).',
-                        'Maioria vs contrário (S/N): ainda sem escolhas avaliadas. Escolhas de diálogo com estatísticas globais destravam este eixo (precisa de 3).'
-                    ));
-                } else if (axis.ratedPicks < 3) {
-                    const needed = axis.ratedNeeded;
-                    runNotes.push(L(
-                        `Crowd vs contrarian (S/N): tendency from ${axis.ratedPicks} of 3 rated picks — ${needed} more rated dialogue choice${needed === 1 ? '' : 's'} locks it.`,
-                        `Maioria vs contrário (S/N): tendência com ${axis.ratedPicks} de 3 escolhas avaliadas — faltam ${needed} ${needed === 1 ? 'escolha avaliada' : 'escolhas avaliadas'} para fechar o eixo.`
-                    ));
-                }
-            } else if (axis.key === 'TF') {
-                if (axis.tied) {
-                    runNotes.push(L(
-                        `Pragmatic vs compassionate (T/F): Hero ${axis.hero} and Antihero ${axis.antihero} are tied. One point on either side breaks the tie; Shroud's Episode 8 fate also settles T vs F.`,
-                        `Pragmático vs compassivo (T/F): Herói ${axis.hero} e Anti-herói ${axis.antihero} estão empatados. Um ponto para qualquer lado desempata; o destino do Shroud no Episódio 8 também decide T vs F.`
-                    ));
-                } else if (axis.side === '?') {
-                    runNotes.push(L(
-                        'Pragmatic vs compassionate (T/F): Hero/Antihero counters and the Shroud outcome are missing from this save. Alignment choices and the Episode 8 finale settle this axis.',
-                        'Pragmático vs compassivo (T/F): contadores de Herói/Anti-herói e o destino do Shroud estão ausentes deste save. Escolhas de alinhamento e o final do Episódio 8 decidem este eixo.'
-                    ));
-                }
-            } else if (axis.key === 'JP') {
-                if (axis.side === '?') {
-                    runNotes.push(L(
-                        'Measured vs impulsive (J/P): no impulse checks on file yet. Explosive calls (goon, press conference, fire, bar, Shroud) record the signal.',
-                        'Medido vs impulsivo (J/P): ainda sem checagens de impulso no arquivo. Decisões explosivas (capanga, coletiva, fogo, bar, Shroud) registram o sinal.'
-                    ));
-                } else if (axis.checksSeen < axis.checksTotal) {
-                    const missing = axis.checksTotal - axis.checksSeen;
-                    runNotes.push(L(
-                        `${axis.checksSeen}/${axis.checksTotal} impulse checks on file — ${missing} still missing; later hot-headed calls can still move J/P.`,
-                        `${axis.checksSeen}/${axis.checksTotal} checagens de impulso no arquivo — ainda faltam ${missing}; decisões explosivas mais à frente ainda podem mover J/P.`
-                    ));
-                }
-            }
-        }
-        const runNotesHtml = runNotes.length ? `<div class="player-profile-run-notes">
-            <div class="player-profile-run-title">${escapeHtml(L('Next moves for this run', 'Próximos passos da run'))}</div>
-            <ul class="player-profile-run-list">${runNotes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
-        </div>` : '';
         return `<article class="analysis-card analysis-card--wide player-profile-card${profile.partial ? ' player-profile-card--partial' : ''}" id="playerProfileCard">
             <h3 class="analysis-kicker">Player persona // MBTI-inspired (fan-made)</h3>
             <div class="player-profile-grid">
@@ -2189,7 +2110,6 @@
                 <div class="player-profile-axes">${axesHtml}</div>
             </div>
             ${candidateHtml}
-            ${runNotesHtml}
             <p class="player-profile-disclaimer">${escapeHtml(profile.disclaimer)}</p>
         </article>`;
     }
@@ -2197,6 +2117,7 @@
     function renderDebriefCard(summary, stats, choices) {
         const pt = uiLanguage === 'pt-BR';
         const L = (en, ptText) => pt ? ptText : en;
+        const tr = text => pt ? translateCoreText(text) : text;
         const killed = numberOrNull(stats['BV_Robert Killed Shroud']);
         const completed = killed != null;
         const trophies = buildTrophies({ stats, choices, gameplay: allGameplay });
@@ -2227,40 +2148,60 @@
         </div>`;
         const episodes = Object.keys(summary.choices?.byEpisode ?? {});
         const maxEpisode = Math.max(0, ...episodes.map(label => Number(String(label).replace(/\D/g, '')) || 0));
-        let openSummary = '';
-        if (!completed) {
-            const parts = [];
-            if (narrative.length) {
-                parts.push(maxEpisode
-                    ? L(`${narrative.length} choices through Episode ${maxEpisode}`, `${narrative.length} escolhas até o Episódio ${maxEpisode}`)
-                    : L(`${narrative.length} choices logged`, `${narrative.length} escolhas registradas`));
+        const openSummary = L(
+            `Run still open — ${narrative.length} choices through Episode ${maxEpisode || '—'} · ${profile.knownAxes}/4 persona axes detected. The debrief closes at the Episode 8 finale.`,
+            `Run em andamento — ${narrative.length} escolhas até o Episódio ${maxEpisode || '—'} · ${profile.knownAxes}/4 eixos de persona detectados. O debrief fecha no final do Episódio 8.`
+        );
+        const completedSummary = L(
+            `Run closed with the ${summary.alignment.label} ending${summary.relationship && summary.relationship !== 'None' ? ` and ${summary.relationship} route` : ''}. ${trophies.counts.earned} trophies confirmed from this save; ${catalog.untested} catalog options still unseen.`,
+            `Run fechada com o final ${summary.alignment.label}${summary.relationship && summary.relationship !== 'None' ? ` e rota ${summary.relationship}` : ''}. ${trophies.counts.earned} troféus confirmados neste save; ${catalog.untested} opções do catálogo ainda não vistas.`
+        );
+        const summaryLine = completed ? completedSummary : openSummary;
+
+        const nextGroups = !completed ? collectNextStepGroups() : null;
+        const nextActions = [];
+        if (nextGroups) {
+            for (const group of nextGroups.groups) {
+                for (const row of group.rows) nextActions.push({ axis: group.axis, ...row });
             }
-            parts.push(L(`${profile.knownAxes}/4 persona axes detected`, `${profile.knownAxes}/4 eixos de persona detectados`));
-            if (summary.mentor.score != null) {
-                const gap = Math.max(0, summary.mentor.threshold - summary.mentor.score);
-                parts.push(L(
-                    `Mentor ${summary.mentor.score}/${summary.mentor.threshold}${gap ? ` (${gap} short)` : ''}`,
-                    `Mentor ${summary.mentor.score}/${summary.mentor.threshold}${gap ? ` (faltam ${gap})` : ''}`
-                ));
-            }
-            if (summary.sweetExit.score != null) {
-                const gap = Math.max(0, summary.sweetExit.threshold - summary.sweetExit.score);
-                parts.push(L(
-                    `Sweet Exit ${summary.sweetExit.score}/${summary.sweetExit.threshold}${gap ? ` (${gap} short)` : ''}`,
-                    `Sweet Exit ${summary.sweetExit.score}/${summary.sweetExit.threshold}${gap ? ` (faltam ${gap})` : ''}`
-                ));
-            }
-            openSummary = L(
-                `Run still open — ${parts.join(' · ')}. The debrief closes at the Episode 8 finale.`,
-                `Run em andamento — ${parts.join(' · ')}. O debrief fecha no final do Episódio 8.`
-            );
         }
-        const summaryLine = completed
-            ? L(
-                `Run closed with the ${summary.alignment.label} ending${summary.relationship && summary.relationship !== 'None' ? ` and ${summary.relationship} route` : ''}. ${trophies.counts.earned} trophies confirmed from this save; ${catalog.untested} catalog options still unseen.`,
-                `Run fechada com o final ${summary.alignment.label}${summary.relationship && summary.relationship !== 'None' ? ` e rota ${summary.relationship}` : ''}. ${trophies.counts.earned} troféus confirmados neste save; ${catalog.untested} opções do catálogo ainda não vistas.`
-            )
-            : openSummary;
+        const canJump = episode => spoilerGuardEpisode === 'all' || episode <= spoilerGuardEpisode;
+        const plannerJump = episode => {
+            if (!canJump(episode)) {
+                return `<span class="planner-next-locked">${escapeHtml(L(`raise spoiler guard to EP ${episode}`, `aumente o spoiler guard até EP ${episode}`))}</span>`;
+            }
+            return `<button type="button" class="btn-mini debrief-action" data-jump-tab="dialogue-choices" data-open-planner="true" data-jump-episode="${episode}">${escapeHtml(L(`Open EP ${episode}`, `Abrir EP ${episode}`))}</button>`;
+        };
+        const jumpButton = (tab, planner, label) => `<button type="button" class="btn-mini debrief-cta" data-jump-tab="${tab}"${planner ? ' data-open-planner="true"' : ''}>${escapeHtml(label)}</button>`;
+        const progressHtml = !completed ? `<div class="debrief-progress">
+                <div class="debrief-progress-head"><span>${escapeHtml(L(`Choices logged through Episode ${maxEpisode || '—'}`, `Escolhas registradas até o Episódio ${maxEpisode || '—'}`))}</span><strong>${Math.min(8, maxEpisode)}/8</strong></div>
+                <div class="analysis-meter"><span style="width:${Math.round((Math.min(8, maxEpisode) / 8) * 100)}%"></span></div>
+                <div class="debrief-progress-meta">${escapeHtml(L(`${narrative.length} narrative choices · ${profile.knownAxes}/4 persona axes detected`, `${narrative.length} escolhas narrativas · ${profile.knownAxes}/4 eixos de persona detectados`))}</div>
+            </div>` : '';
+        const nextHtml = !completed ? `<div class="debrief-next">
+                <div class="debrief-section-head">
+                    <h4 class="analysis-kicker">${L('Next moves for this run', 'Próximos passos desta run')}</h4>
+                    ${jumpButton('dialogue-choices', true, L('Open full planner', 'Abrir planejador completo'))}
+                </div>
+                ${nextActions.length
+                    ? `<ul class="debrief-next-list">${nextActions.map(row => `<li class="debrief-next-row"><span class="debrief-axis">${escapeHtml(row.axis)}</span><span class="debrief-next-text">${escapeHtml(row.episode ? `EP ${row.episode} · ${row.text}` : row.text)}</span>${row.episode ? plannerJump(row.episode) : ''}</li>`).join('')}</ul>`
+                    : `<p class="analysis-copy">${escapeHtml(L('No pending checkpoints for future episodes. Play the next episode and reload the save to refresh this briefing.', 'Nenhum checkpoint pendente de episódios futuros. Jogue o próximo episódio e recarregue o save para atualizar este briefing.'))}</p>`}
+            </div>` : '';
+        const forks = completed ? buildReplayForks(summary, stats) : [];
+        const postHtml = completed ? `<div class="debrief-post">
+                <div class="debrief-section-head">
+                    <h4 class="analysis-kicker">${L('Post-game // next run targets', 'Pós-jogo // alvos da próxima run')}</h4>
+                </div>
+                <p class="analysis-copy">${escapeHtml(L('Alternatives recorded on this save — use them as a checklist for the next shift.', 'Alternativas registradas neste save — use como checklist para o próximo turno.'))}</p>
+                ${forks.length
+                    ? `<ul class="debrief-replay-list">${forks.slice(0, 6).map(fork => `<li><span class="debrief-axis">${escapeHtml(fork.episode)}</span><span><strong>${escapeHtml(tr(fork.label))}:</strong> ${escapeHtml(tr(fork.chosen))} <span class="debrief-alt">→ ${escapeHtml(tr(fork.alt))}</span></span></li>`).join('')}</ul>`
+                    : `<p class="analysis-copy">${escapeHtml(L('No branch flags on file for replay targets.', 'Nenhuma flag de ramificação para alvos de replay.'))}</p>`}
+                <div class="debrief-cta-row">
+                    ${jumpButton('dialogue-choices', true, L('Plan the next run', 'Planejar a próxima run'))}
+                    ${jumpButton('trophy-case', false, L('See trophies', 'Ver troféus'))}
+                    <button type="button" class="btn-mini debrief-cta" id="dashboardCompareBtn">${escapeHtml(L('Compare another save', 'Comparar outro save'))}</button>
+                </div>
+            </div>` : '';
         return `<article class="analysis-card analysis-card--wide debrief-card" id="runDebriefCard">
             <div class="debrief-head">
                 <div>
@@ -2270,6 +2211,9 @@
                 </div>
                 <div class="debrief-stamp${completed ? ' is-closed' : ''}">${L(completed ? 'FILE CLOSED' : 'OPEN FILE', completed ? 'ARQUIVO FECHADO' : 'ARQUIVO ABERTO')}</div>
             </div>
+            ${progressHtml}
+            ${nextHtml}
+            ${postHtml}
             <div class="debrief-grid">
                 ${tile(
                     completed ? L('Ending', 'Final') : L('Ending lean', 'Tendência de final'),
@@ -2281,31 +2225,17 @@
                 )}
                 ${tile(
                     L('Route gates', 'Metas de rota'),
-                    L(
-                        `Mentor ${summary.mentor.score ?? '—'}/${summary.mentor.threshold} · Sweet ${summary.sweetExit.score ?? '—'}/${summary.sweetExit.threshold}`,
-                        `Mentor ${summary.mentor.score ?? '—'}/${summary.mentor.threshold} · Sweet ${summary.sweetExit.score ?? '—'}/${summary.sweetExit.threshold}`
-                    ),
-                    L(
-                        'Mentor 40+ unlocks Hero Visi · Sweet Exit 5+ enables the check',
-                        'Mentor 40+ libera Visi heroína · Sweet Exit 5+ habilita o teste'
-                    )
+                    `Mentor ${summary.mentor.score ?? '—'}/${summary.mentor.threshold} · Sweet ${summary.sweetExit.score ?? '—'}/${summary.sweetExit.threshold}`,
+                    L('Mentor 40+ unlocks Hero Visi · Sweet Exit 5+ enables the check', 'Mentor 40+ libera Visi heroína · Sweet Exit 5+ habilita o teste')
                 )}
                 ${tile(L('Visi outcome', 'Resultado da Visi'), visiText, summary.visiOutcome || L('Not resolved', 'Não resolvido'))}
                 ${tile(L('Romance', 'Romance'), relationshipText, summary.relationship ? L('Route on file', 'Rota registrada') : L('No route', 'Sem rota'))}
                 ${tile(L('Shroud fate', 'Destino do Shroud'), shroudText, L('Finale ledger', 'Registro do final'))}
                 ${tile(L('Team changes', 'Mudanças na equipe'), teamChanges.join(' · ') || L('None', 'Nenhuma'), L('Roster ledger', 'Registro do time'))}
-                ${tile(
-                    L('Player persona', 'Persona do jogador'),
-                    profile.displayCode,
-                    profile.knownAxes === 4
-                        ? profile.archetype.name
-                        : (pt
-                            ? `${profile.knownAxes === 0 ? 'Dossiê em aberto' : 'Leitura parcial'} · ${profile.knownAxes}/4 eixos`
-                            : `${profile.archetype.name} · ${profile.knownAxes}/4 axes`)
-                )}
                 ${tile(L('Trophies derived', 'Troféus derivados'), `${trophies.counts.earned} / ${trophies.counts.total}`, L(`${trophies.counts.locked} locked · ${trophies.counts.unknown} not in save`, `${trophies.counts.locked} bloqueados · ${trophies.counts.unknown} fora do save`))}
                 ${tile(L('Catalog seen', 'Catálogo visto'), `${catalog.seen} / ${catalog.total}`, L(`${catalog.percent}% of options`, `${catalog.percent}% das opções`))}
             </div>
+            ${renderRouteArchiveCard(summary, stats)}
             <div class="debrief-verdict hr-verdict-card">
                 <h4 class="analysis-kicker">${L('SDN HR verdict', 'Veredito do RH SDN')}</h4>
                 <blockquote class="hr-verdict-text" id="hrVerdictText">${escapeHtml(currentHrVerdicts[0] ?? '')}</blockquote>
@@ -2424,39 +2354,33 @@
         refreshTickerLines();
         const pt = uiLanguage === 'pt-BR';
         const L = (en, ptText) => pt ? ptText : en;
-
-        const episodeEntries = Object.entries(summary.choices.byEpisode).sort((a, b) => {
-            const na = Number(a[0].replace(/\D/g, '')) || 0;
-            const nb = Number(b[0].replace(/\D/g, '')) || 0;
-            return na - nb;
-        });
-        const maxEpisode = Math.max(1, ...episodeEntries.map(([, count]) => count));
-        const episodeHtml = episodeEntries.length
-            ? episodeEntries.map(([label, count]) => `<div class="analysis-episode-row"><span>${escapeHtml(label)}</span><span class="analysis-episode-bar"><span style="width:${Math.round((count / maxEpisode) * 100)}%"></span></span><span>${count}</span></div>`).join('')
-            : `<div class="analysis-empty">${L('No narrative dialogue choices loaded in this view.', 'Nenhuma escolha narrativa de diálogo carregada nesta visão.')}</div>`;
+        const narrative = (choices ?? []).filter(choice => choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text));
+        const profile = buildPlayerProfile({ summary, stats, narrativeChoices: narrative });
+        const archetypeName = pt ? translateCoreText(profile.archetype.name) : profile.archetype.name;
 
         el.innerHTML = `<div class="analysis-wrap">
-            <div class="analysis-note">${L('Fan-made readout computed from your save flags and narrative dialogue choices. It describes this run; it is not an official ending predictor.', 'Leitura feita por fã, calculada com base nas flags do save e nas escolhas narrativas. Descreve esta run; não é um previsor oficial de final.')}</div>
             <div class="analysis-grid">
                 ${renderDebriefCard(summary, stats, choices)}
-                ${renderPlayerProfileCard(summary, stats, choices)}
+                <details class="profile-persona-details" id="personaDetails">
+                    <summary class="profile-persona-summary">
+                        <span>
+                            <span class="analysis-kicker">${escapeHtml(L('Style read // fan-made extra', 'Leitura de estilo // extra feito por fã'))}</span>
+                            <strong>${escapeHtml(profile.displayCode)} · ${escapeHtml(archetypeName)}</strong>
+                        </span>
+                        <span class="profile-extras-toggle" aria-hidden="true"></span>
+                    </summary>
+                    <div class="profile-persona-body">${renderPlayerProfileCard(summary, stats, choices)}</div>
+                </details>
                 <details class="profile-extras" id="profileExtras">
                     <summary class="profile-extras-summary">
                         <span>
                             <span class="analysis-kicker">${L('Replay & extras', 'Replay e extras')}</span>
-                            <strong>${L('Replay radar, rarities, route archive, choices by episode and 8-scene recap', 'Radar de replay, raridades, arquivo de rotas, escolhas por episódio e resumo em 8 cenas')}</strong>
+                            <strong>${L('Replay radar and 8-scene recap', 'Radar de replay e resumo em 8 cenas')}</strong>
                         </span>
                         <span class="recap-toggle profile-extras-toggle" aria-hidden="true"></span>
                     </summary>
                     <div class="analysis-grid profile-extras-grid">
                         ${renderReplayRadarCard(summary, stats, choices)}
-                        ${renderRarestCard(choices)}
-                        ${renderRouteArchiveCard(summary, stats)}
-                        <article class="analysis-card analysis-card--wide">
-                            <h3 class="analysis-kicker">${L('Narrative dialogue choices by episode', 'Escolhas narrativas de diálogo por episódio')}</h3>
-                            <p class="analysis-copy">${L(`${summary.choices.narrative} narrative choice${summary.choices.narrative === 1 ? '' : 's'}${summary.choices.technical ? ` · ${summary.choices.technical} QTE/technical entries hidden by default` : ''}`, `${summary.choices.narrative} escolhas narrativas${summary.choices.technical ? ` · ${summary.choices.technical} entradas QTE/técnicas ocultas por padrão` : ''}`)}</p>
-                            ${episodeHtml}
-                        </article>
                         ${renderRecapCard(stats, choices)}
                     </div>
                 </details>
@@ -3090,7 +3014,7 @@
             dept: 'SDN Records Department : Personnel Division',
             paperTitle: 'PERSONNEL FILE',
             labels: ['Mentor Score', 'Hero / Antihero', 'Sweet Exit', 'Terminations', 'New Hires', 'Interoffice Relationships'],
-            tabs: { 'career-milestones': 'Career Milestones', interpersonal: 'Interpersonal', 'profile-analysis': 'Profile Analysis', 'trophy-case': 'Trophy Case', 'dialogue-choices': 'Dialogue Choices', 'official-use-only': 'Raw Stats' },
+            tabs: { 'career-milestones': 'Career Milestones', interpersonal: 'Interpersonal', 'profile-analysis': 'Summary', 'trophy-case': 'Trophy Case', 'dialogue-choices': 'Dialogue Choices', 'official-use-only': 'Advanced' },
             modeMine: 'My choices',
             modePlanner: 'Full catalog',
             advancedOptions: 'Advanced options',
@@ -3107,7 +3031,7 @@
             spoilerGuard: 'Spoiler guard:',
             spoilerOff: 'Off',
             spoilerUpTo: 'Up to EP',
-            sectionRecords: 'Career Records',
+            sectionRecords: 'Raw save data',
             filterStats: 'Filter stats...',
             clear: 'Clear',
             sortStatName: 'Stat Name',
@@ -3145,7 +3069,7 @@
             dept: 'Departamento de Registros SDN : Divisão de Pessoal',
             paperTitle: 'FICHA DE PESSOAL',
             labels: ['Nota de Mentor', 'Herói / Anti-herói', 'Sweet Exit', 'Desligamentos', 'Novas Contratações', 'Relacionamentos Internos'],
-            tabs: { 'career-milestones': 'Carreira', interpersonal: 'Interpessoal', 'profile-analysis': 'Perfil', 'trophy-case': 'Troféus', 'dialogue-choices': 'Escolhas', 'official-use-only': 'Dados brutos' },
+            tabs: { 'career-milestones': 'Carreira', interpersonal: 'Interpessoal', 'profile-analysis': 'Resumo', 'trophy-case': 'Troféus', 'dialogue-choices': 'Escolhas', 'official-use-only': 'Avançado' },
             modeMine: 'Minhas escolhas',
             modePlanner: 'Catálogo completo',
             advancedOptions: 'Opções avançadas',
@@ -3162,7 +3086,7 @@
             spoilerGuard: 'Bloqueio de spoiler:',
             spoilerOff: 'Desligado',
             spoilerUpTo: 'Até EP',
-            sectionRecords: 'Registros de Carreira',
+            sectionRecords: 'Dados brutos do save',
             filterStats: 'Filtrar estatísticas...',
             clear: 'Limpar',
             sortStatName: 'Nome da estatística',
@@ -3588,16 +3512,14 @@
             }
             return;
         }
+        if (e.target.closest('#dashboardCompareBtn')) {
+            compareInput?.click();
+            return;
+        }
         const jumpBtn = e.target.closest('[data-jump-tab]');
         if (jumpBtn) {
-            jumpToProfileTab(jumpBtn.dataset.jumpTab, jumpBtn.dataset.jumpSort);
-            if (jumpBtn.dataset.openPlanner === 'true' && plannerMode) {
-                plannerMode.checked = true;
-                renderChoiceSpeakerFilter();
-                renderChoiceEpisodeFilters();
-                renderChoicesContextSummary();
-                renderChoicesList();
-            }
+            const episode = jumpBtn.dataset.jumpEpisode ? Number(jumpBtn.dataset.jumpEpisode) : null;
+            jumpToProfileTab(jumpBtn.dataset.jumpTab, jumpBtn.dataset.jumpSort, jumpBtn.dataset.openPlanner === 'true', episode);
             return;
         }
         const item = e.target.closest('.journey-item--clickable, .choice-scene-thumb');

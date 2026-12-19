@@ -355,21 +355,21 @@
                 <!-- Records -->
                 <div class="paper-records">
                     <div class="paper-tabs" role="tablist" aria-label="Save analysis sections">
-                        <button class="paper-tab active" id="tab-btn-career-milestones" role="tab" aria-selected="true" aria-controls="tab-career-milestones" data-tab="career-milestones">Career Milestones</button>
+                        <button class="paper-tab active" id="tab-btn-profile-analysis" role="tab" aria-selected="true" aria-controls="tab-profile-analysis" data-tab="profile-analysis">Summary</button>
+                        <button class="paper-tab" id="tab-btn-career-milestones" role="tab" aria-selected="false" aria-controls="tab-career-milestones" data-tab="career-milestones">Career Milestones</button>
                         <button class="paper-tab" id="tab-btn-interpersonal" role="tab" aria-selected="false" aria-controls="tab-interpersonal" data-tab="interpersonal">Interpersonal</button>
-                        <button class="paper-tab" id="tab-btn-profile-analysis" role="tab" aria-selected="false" aria-controls="tab-profile-analysis" data-tab="profile-analysis">Profile Analysis</button>
                         <button class="paper-tab" id="tab-btn-trophy-case" role="tab" aria-selected="false" aria-controls="tab-trophy-case" data-tab="trophy-case">Trophy Case</button>
                         <button class="paper-tab" id="tab-btn-dialogue-choices" role="tab" aria-selected="false" aria-controls="tab-dialogue-choices" data-tab="dialogue-choices">Dialogue Choices</button>
-                        <button class="paper-tab" id="tab-btn-official-use-only" role="tab" aria-selected="false" aria-controls="tab-official-use-only" data-tab="official-use-only">Raw Stats</button>
+                        <button class="paper-tab" id="tab-btn-official-use-only" role="tab" aria-selected="false" aria-controls="tab-official-use-only" data-tab="official-use-only">Advanced</button>
                     </div>
 
-                    <div class="paper-tab-content active" id="tab-career-milestones" role="tabpanel" aria-labelledby="tab-btn-career-milestones">
+                    <div class="paper-tab-content" id="tab-career-milestones" role="tabpanel" aria-labelledby="tab-btn-career-milestones">
                     </div>
 
                     <div class="paper-tab-content" id="tab-interpersonal" role="tabpanel" aria-labelledby="tab-btn-interpersonal">
                     </div>
 
-                    <div class="paper-tab-content" id="tab-profile-analysis" role="tabpanel" aria-labelledby="tab-btn-profile-analysis">
+                    <div class="paper-tab-content active" id="tab-profile-analysis" role="tabpanel" aria-labelledby="tab-btn-profile-analysis">
                     </div>
 
                     <div class="paper-tab-content" id="tab-trophy-case" role="tabpanel" aria-labelledby="tab-btn-trophy-case">
@@ -424,6 +424,7 @@
 
                     <div class="paper-tab-content" id="tab-official-use-only" role="tabpanel" aria-labelledby="tab-btn-official-use-only">
                         <div class="paper-records-header">
+                            <span class="paper-section-title">Raw save data</span>
                             <span class="record-count"><span class="record-label">Records:</span> <span id="varCount">0</span></span>
                         </div>
                         <div class="search-row">

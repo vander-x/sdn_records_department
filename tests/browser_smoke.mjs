@@ -247,6 +247,10 @@ try {
                 recap: Boolean(document.getElementById('runRecapCard')),
             },
             ptSelector,
+            dashboardMode: document.querySelector('#runDebriefCard .debrief-post')
+                ? 'post'
+                : (document.querySelector('#runDebriefCard .debrief-next') ? 'mid' : 'none'),
+            dashboardCtas: document.querySelectorAll('#runDebriefCard .debrief-cta').length,
         });
     })()`));
     const backState = JSON.parse(await evalJs(`(async () => {
@@ -274,6 +278,7 @@ try {
     if (state.ptArchiveLabel !== 'Arquivo de finais e rotas') throw new Error(`PT-BR archive label not translated: ${state.ptArchiveLabel}`);
     if (Object.values(state.cards).some(value => !value)) throw new Error(`Missing post-game cards: ${JSON.stringify(state.cards)}`);
     if (!state.ptChoice || state.ptChoice === 'He\'s gone.') throw new Error(`PT-BR game choice not translated: ${state.ptChoice}`);
+    if (state.dashboardMode !== 'post' || state.dashboardCtas < 2) throw new Error(`Post-game dashboard incomplete: ${state.dashboardMode} / ${state.dashboardCtas} CTAs`);
     if (backState.lang !== 'en' || backState.tab !== 'Trophy Case' || backState.profileLabel !== 'Run debrief // final performance review' || backState.activeCode !== 'EN') {
         throw new Error(`EN restore failed: ${JSON.stringify(backState)}`);
     }
