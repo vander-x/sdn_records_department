@@ -12,7 +12,8 @@
     "test:lighthouse": "node tests/lighthouse_audit.mjs",
     "test:published": "node tests/published_audit.mjs",
     "test:upload": "node tests/upload_compare_flow.mjs",
-    "test:reflow": "node tests/zoom_reflow.mjs"
+    "test:reflow": "node tests/zoom_reflow.mjs",
+    "test:sharecard": "node tests/sharecard_flow.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.14.1",

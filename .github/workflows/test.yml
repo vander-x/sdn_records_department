@@ -45,6 +45,10 @@ jobs:
         run: npm run test:reflow
         env:
           ARTIFACTS_DIR: test-artifacts
+      - name: Run PNG share-card flow test (EN + PT-BR)
+        run: npm run test:sharecard
+        env:
+          ARTIFACTS_DIR: test-artifacts
       - name: Upload UI screenshots
         if: always()
         uses: actions/upload-artifact@v4

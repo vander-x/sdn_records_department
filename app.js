@@ -2755,101 +2755,162 @@
 
     function downloadProfileCardPng() {
         if (!lastProfileSummary) return;
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
+        const tr = text => pt ? translateCoreText(text) : text;
         const s = lastProfileSummary;
         const dossier = document.getElementById('pfDossierNo')?.textContent || '—';
+        const killed = numberOrNull(allStats['BV_Robert Killed Shroud']);
+        const narrative = (allChoices ?? []).filter(choice => choice.text == null || !CHOICE_PLACEHOLDERS.has(choice.text));
+        const profile = buildPlayerProfile({ summary: s, stats: allStats, narrativeChoices: narrative });
+        const catalog = catalogProgress(getPlannerEntries(), allChoices);
+        const endingText = s.alignment.key === 'unknown' ? L('Unknown', 'Desconhecido') : tr(s.alignment.label || 'Unknown');
+        const relationshipText = s.relationship === 'Blonde Blazer (Mandy)'
+            ? 'Blonde Blazer (Mandy)'
+            : s.relationship === 'Invisigal (Courtney)'
+                ? 'Invisigal (Courtney)'
+                : s.relationship === 'Under HR Review'
+                    ? L('Under HR Review', 'Em revisão do RH')
+                    : s.relationship === 'None'
+                        ? L('No romance', 'Sem romance')
+                        : L('Unknown', 'Desconhecido');
+        const visiText = s.visiGood === true ? L('Hero path', 'Caminho de herói') : s.visiGood === false ? L('Villain path', 'Caminho de vilã') : L('Unknown', 'Desconhecido');
+        const shroudText = s.visiGood === false
+            ? L('Visi killed Shroud', 'Visi matou Shroud')
+            : killed === 1 ? L('Killed Shroud', 'Matou Shroud') : killed === 0 ? L('Spared Shroud', 'Poupou Shroud') : L('Unknown', 'Desconhecido');
+        const personaText = `${profile.displayCode} · ${tr(profile.archetype.name)}`;
+        const trophyText = currentTrophyData ? `${currentTrophyData.counts.earned}/${currentTrophyData.counts.total}` : '—';
+        const trustText = s.behavior.trust.total ? `${s.behavior.trust.done.length}/${s.behavior.trust.total}` : '—';
+        const impulseText = s.behavior.impulse.total ? `${s.behavior.impulse.done.length}/${s.behavior.impulse.total}` : '—';
+
         const canvas = document.createElement('canvas');
         canvas.width = 1200;
         canvas.height = 630;
         const ctx = canvas.getContext('2d');
         if (!ctx) { showToast('Canvas unavailable in this browser.'); return; }
 
-        // Comic-HUD background
-        ctx.fillStyle = '#28524e';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.strokeStyle = 'rgba(0,0,0,0.14)';
-        ctx.lineWidth = 18;
-        for (let x = -630; x < canvas.width + 40; x += 42) {
+        const render = () => {
+            // Comic-HUD background
+            ctx.fillStyle = '#28524e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = 'rgba(0,0,0,0.14)';
+            ctx.lineWidth = 18;
+            for (let x = -630; x < canvas.width + 40; x += 42) {
+                ctx.beginPath();
+                ctx.moveTo(x, canvas.height);
+                ctx.lineTo(x + 630, 0);
+                ctx.stroke();
+            }
+
+            // Paper card
+            ctx.fillStyle = '#f3e3bd';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 6;
+            ctx.fillRect(44, 34, 1112, 560);
+            ctx.strokeRect(44, 34, 1112, 560);
+
+            // Header strip
+            ctx.fillStyle = '#102529';
+            ctx.fillRect(44, 34, 1112, 86);
+            const setFont = (weight, size, family) => { ctx.font = `${weight} ${size}px ${family}`; };
+            const fitSize = (text, maxWidth, weight, startSize, family, minSize = 10) => {
+                let size = startSize;
+                do {
+                    setFont(weight, size, family);
+                    if (ctx.measureText(String(text)).width <= maxWidth) break;
+                    size -= 1;
+                } while (size > minSize);
+                return size;
+            };
+            const fillFit = (text, x, y, maxWidth, weight, startSize, family, color, minSize = 10) => {
+                const value = String(text);
+                const size = fitSize(value, maxWidth, weight, startSize, family, minSize);
+                ctx.fillStyle = color;
+                setFont(weight, size, family);
+                ctx.fillText(value, x, y);
+            };
+            fillFit('SDN RECORDS DEPARTMENT // PERSONNEL FILE', 78, 74, 1030, 900, 20, 'Orbitron, Arial Black, sans-serif', '#ffaa00', 12);
+            fillFit(`${L('DISPATCH SAVE PROFILE', 'FICHA DE SAVE DE DISPATCH')} · ${L('DOSSIER', 'DOSSIÊ')} ${dossier}`, 78, 101, 1030, 600, 13, '"Share Tech Mono", monospace', '#cfeaff', 9);
+
+            // Left: ending + run ledger
+            setFont(900, 11, '"Share Tech Mono", monospace');
+            ctx.fillStyle = '#6c5127';
+            ctx.fillText(L('ROBERT ENDING', 'FINAL DO ROBERT'), 78, 160);
+            fillFit(endingText.toUpperCase(), 78, 198, 590, 900, 34, 'Orbitron, Arial Black, sans-serif', '#17110a', 18);
+            setFont(600, 13, '"Share Tech Mono", monospace');
+            ctx.fillStyle = '#3d2c14';
+            wrapCanvasText(ctx, tr(s.alignment.description || ''), 78, 224, 585, 19, 2);
+
+            ctx.save();
+            ctx.strokeStyle = '#c9b78f';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 5]);
             ctx.beginPath();
-            ctx.moveTo(x, canvas.height);
-            ctx.lineTo(x + 630, 0);
+            ctx.moveTo(78, 268);
+            ctx.lineTo(668, 268);
             ctx.stroke();
-        }
+            ctx.restore();
 
-        // Paper card
-        ctx.fillStyle = '#f3e3bd';
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 6;
-        ctx.fillRect(48, 40, 1104, 550);
-        ctx.strokeRect(48, 40, 1104, 550);
+            const block = (label, value, x, y, maxW = 276) => {
+                setFont(900, 10, '"Share Tech Mono", monospace');
+                ctx.fillStyle = '#6c5127';
+                ctx.fillText(label.toUpperCase(), x, y);
+                fillFit(value, x, y + 22, maxW, 700, 16, '"Share Tech Mono", monospace', '#17110a', 10);
+            };
+            const rowsY = [300, 354, 408];
+            block(L('Hero / Antihero', 'Herói / Anti-herói'), `${s.alignment.hero ?? '—'} / ${s.alignment.antihero ?? '—'}`, 78, rowsY[0]);
+            block(L('Mentor / Sweet Exit', 'Nota de Mentor / Sweet Exit'), `${s.mentor.score ?? '—'}/${s.mentor.threshold} · ${s.sweetExit.score ?? '—'}/${s.sweetExit.threshold}`, 384, rowsY[0]);
+            block(L('Romance', 'Romance'), relationshipText, 78, rowsY[1]);
+            block(L('Visi outcome', 'Resultado da Visi'), visiText, 384, rowsY[1]);
+            block(L('Shroud fate', 'Destino do Shroud'), shroudText, 78, rowsY[2]);
+            block(L('Persona', 'Persona'), personaText, 384, rowsY[2]);
 
-        // Header strip
-        ctx.fillStyle = '#102529';
-        ctx.fillRect(48, 40, 1104, 90);
-        ctx.fillStyle = '#ffaa00';
-        ctx.font = '900 22px Orbitron, Arial Black, sans-serif';
-        ctx.fillText('SDN RECORDS DEPARTMENT // PERSONNEL FILE', 80, 82);
-        ctx.fillStyle = '#cfeaff';
-        ctx.font = '600 14px "Share Tech Mono", monospace';
-        ctx.fillText(`DISPATCH SAVE PROFILE · DOSSIER ${dossier}`, 80, 108);
+            const leftChips = `${L('Trophies', 'Troféus')}: ${trophyText}  ·  ${L('Trust', 'Confiança')}: ${trustText}  ·  ${L('Impulse', 'Impulso')}: ${impulseText}`;
+            fillFit(leftChips, 78, 488, 588, 700, 12, '"Share Tech Mono", monospace', '#54442e', 9);
+            const leftChips2 = `${L('Catalog seen', 'Catálogo visto')}: ${catalog.seen}/${catalog.total} (${catalog.percent}%)  ·  ${L('Choices', 'Escolhas')}: ${narrative.length}  ·  ${profile.knownAxes}/4 ${L('axes', 'eixos')}`;
+            fillFit(leftChips2, 78, 514, 588, 700, 12, '"Share Tech Mono", monospace', '#54442e', 9);
 
-        // Left: ending and key numbers
-        ctx.fillStyle = '#6c5127';
-        ctx.font = '900 12px "Share Tech Mono", monospace';
-        ctx.fillText('ROBERT ENDING', 86, 170);
-        ctx.fillStyle = '#17110a';
-        ctx.font = '900 42px Orbitron, Arial Black, sans-serif';
-        ctx.fillText(String(s.alignment.label || 'Unknown').toUpperCase(), 86, 214);
-        ctx.fillStyle = '#3d2c14';
-        ctx.font = '600 15px "Share Tech Mono", monospace';
-        wrapCanvasText(ctx, s.alignment.description || '', 86, 244, 560, 21, 3);
+            // Right: HR verdict dark card
+            ctx.fillStyle = '#17110a';
+            ctx.fillRect(704, 146, 420, 398);
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(704, 146, 420, 398);
+            setFont(900, 13, '"Share Tech Mono", monospace');
+            ctx.fillStyle = '#ffaa00';
+            ctx.fillText(L('SDN HR VERDICT', 'VEREDITO DO RH SDN'), 732, 182);
+            setFont(700, 15, '"Share Tech Mono", monospace');
+            ctx.fillStyle = '#fffdf6';
+            const verdict = currentHrVerdicts[currentVerdictIndex] || L('Insufficient data for a roast. HR will assume the worst.', 'Dados insuficientes para uma zoeira. O RH vai assumir o pior.');
+            wrapCanvasText(ctx, verdict, 732, 216, 362, 23, 8);
 
-        ctx.fillStyle = '#17110a';
-        ctx.font = '700 16px "Share Tech Mono", monospace';
-        const statLines = [
-            `Hero ${s.alignment.hero ?? '—'}/20  ·  Antihero ${s.alignment.antihero ?? '—'}/20`,
-            `Mentor ${s.mentor.score ?? '—'}/40  ·  Sweet Exit ${s.sweetExit.score ?? '—'}/5`,
-            `Relationship: ${s.relationship ?? 'Unknown'}`,
-            `Visi outcome: ${s.visiOutcome ?? 'Unknown'}`,
-            `Narrative choices: ${s.choices.narrative}`,
-        ];
-        statLines.forEach((line, index) => ctx.fillText(line, 86, 344 + index * 27));
+            const rightChips = L('Local-only parse · no upload · no analytics', 'Leitura local · sem upload · sem analytics');
+            fillFit(rightChips, 732, 516, 362, 600, 11, '"Share Tech Mono", monospace', '#e7d5ac', 8);
 
-        // Right: HR verdict + evidence chips
-        ctx.fillStyle = '#17110a';
-        ctx.fillRect(690, 160, 426, 374);
-        ctx.fillStyle = '#ffaa00';
-        ctx.font = '900 14px "Share Tech Mono", monospace';
-        ctx.fillText('SDN HR VERDICT', 716, 194);
-        ctx.fillStyle = '#fffdf6';
-        ctx.font = '700 17px "Share Tech Mono", monospace';
-        wrapCanvasText(ctx, currentHrVerdicts[currentVerdictIndex] || 'Insufficient data for a roast.', 716, 230, 370, 25, 8);
+            // Footer
+            ctx.textAlign = 'center';
+            fillFit(
+                L('Fan-made local save analysis · not affiliated with AdHoc Studio · no save file included', 'Análise local feita por fã · sem vínculo com a AdHoc Studio · nenhum arquivo de save incluído'),
+                600, 618, 1100, 600, 11.5, '"Share Tech Mono", monospace', '#cfeaff', 8
+            );
+            ctx.textAlign = 'left';
 
-        ctx.fillStyle = '#e7d5ac';
-        ctx.font = '600 13px "Share Tech Mono", monospace';
-        const chips = [
-            `${s.behavior.impulse.done.length}/${s.behavior.impulse.total} impulse`,
-            `${s.behavior.trust.done.length}/${s.behavior.trust.total} trust`,
-            currentTrophyData ? `${currentTrophyData.counts.earned} trophies derived` : null,
-        ].filter(Boolean).join('  ·  ');
-        ctx.fillText(chips, 716, 502);
+            canvas.toBlob(blob => {
+                if (!blob) { showToast('PNG export failed. HR blames browser permissions.'); return; }
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'dispatch-profile-card.png';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 0);
+                showToast('Profile card exported as PNG. No save file included.');
+            }, 'image/png');
+        };
 
-        // Footer
-        ctx.fillStyle = '#28524e';
-        ctx.font = '700 12px "Share Tech Mono", monospace';
-        ctx.fillText('Fan-made local save analysis · not affiliated with AdHoc Studio · no save file included', 86, 575);
-
-        canvas.toBlob(blob => {
-            if (!blob) { showToast('PNG export failed. HR blames browser permissions.'); return; }
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'dispatch-profile-card.png';
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 0);
-            showToast('Profile card exported as PNG. No save file included.');
-        }, 'image/png');
+        if (document.fonts?.ready) document.fonts.ready.then(render).catch(render);
+        else render();
     }
 
     async function processCompareFile(file) {
