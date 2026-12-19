@@ -51,5 +51,8 @@ assert.match(css, /\.paper-tabs\s*\{[^}]*overflow-x:\s*auto/s, 'tabs should scro
 assert.match(css, /min-height:\s*44px/, 'touch targets should be 44px on mobile');
 assert.match(css, /content-visibility:\s*auto/, 'planner lists should use content-visibility');
 assert.doesNotMatch(css, /\.what-if-/, 'dead what-if CSS should be gone');
+assert.match(app, /trophy-filter.*data-trophy-filter="\$\{value\}"|data-trophy-filter=/);
+assert.match(app, /trophyFilter === 'missing'/, 'trophy missing filter should exist');
+assert.match(app, /trophy-action/, 'trophies need actionable buttons');
 
 console.log('ok: ui quality checks passed (ids, a11y hooks, i18n leaks, touch/typography)');

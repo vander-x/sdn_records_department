@@ -4644,3 +4644,64 @@ body { font-size: 15px; }
 .profile-persona-details[open] .profile-persona-summary .profile-extras-toggle::after { content: '▾'; }
 .profile-persona-body { padding: 12px; }
 .profile-persona-body .player-profile-card { margin: 0; box-shadow: none; }
+
+/* Actionable trophy checklist */
+.trophy-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-top: 8px;
+}
+.trophy-action { font-weight: 900; }
+.trophy-live-note {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: #6b5a3e;
+    flex: 1 1 180px;
+}
+
+/* Axe contrast + interactive journey buttons */
+.ticker-label,
+#ejectBtn {
+    background: #a51f2d;
+    color: #ffffff;
+}
+.journey-item-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: zoom-in;
+}
+.journey-item--clickable:hover .journey-item-btn { background: transparent; }
+.journey-item--clickable .journey-item-btn:focus-visible {
+    outline: 3px solid var(--game-cyan);
+    outline-offset: 2px;
+}
+
+/* Mobile paper header: stack title/stamp so nothing gets squeezed */
+@media (max-width: 700px) {
+    .paper-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    .paper-header-main { width: 100%; }
+    .paper-header-side {
+        width: 100%;
+        max-width: 100%;
+        align-items: flex-start;
+    }
+    .paper-stamp { align-self: flex-start; }
+    .paper-case-flags { max-width: 100%; text-align: left; }
+    .paper-meta-row { overflow-wrap: anywhere; line-height: 1.5; }
+    .profile-quick-chips { width: 100%; }
+    .profile-chip { white-space: normal; }
+}

@@ -5,6 +5,11 @@
   "license": "MIT",
   "scripts": {
     "test": "node tests/choice_data.test.mjs && node tests/trophy_data.test.mjs && node tests/player_profile.test.mjs && node tests/pt_br.test.mjs && node tests/endgame.test.mjs && node tests/ui_quality.test.mjs",
-    "test:browser": "node tests/browser_smoke.mjs"
+    "test:browser": "node tests/browser_smoke.mjs",
+    "test:a11y": "node tests/axe_audit.mjs",
+    "test:dashboard": "node tests/dashboard_flow.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
   }
 }

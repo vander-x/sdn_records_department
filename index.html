@@ -122,11 +122,11 @@
             <div class="dispatch-tagline">CAREER MILESTONES · RELATIONSHIPS · DIALOGUE CHOICES · EPISODES 1–8</div>
             <div class="dispatch-header-tools">
                 <div class="lang-selector" id="langSelector" role="group" aria-label="Language / Idioma">
-                    <button type="button" class="lang-option" data-lang="pt-BR" aria-pressed="false" title="Português (Brasil)" aria-label="Português (Brasil)">
+                    <button type="button" class="lang-option" data-lang="pt-BR" aria-pressed="false" title="Português (Brasil)" aria-label="PT — Português (Brasil)">
                         <svg class="lang-flag" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" fill="#009c3b"/><path d="M14 1.8 26.4 10 14 18.2 1.6 10Z" fill="#ffdf00"/><circle cx="14" cy="10" r="4.1" fill="#002776"/><path d="M9.7 10.6c2.7-1.6 5.8-1.6 8.6-.5" fill="none" stroke="#fff" stroke-width="1.2"/></svg>
                         <span class="lang-code">PT</span>
                     </button>
-                    <button type="button" class="lang-option" data-lang="en" aria-pressed="true" title="English (US)" aria-label="English (US)">
+                    <button type="button" class="lang-option" data-lang="en" aria-pressed="true" title="English (US)" aria-label="EN — English (US)">
                         <svg class="lang-flag" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" fill="#fff"/><g fill="#b22234"><rect y="0" width="28" height="2"/><rect y="4" width="28" height="2"/><rect y="8" width="28" height="2"/><rect y="12" width="28" height="2"/><rect y="16" width="28" height="2"/><rect y="20" width="28" height="2"/></g><rect width="12" height="10" fill="#3c3b6e"/><g fill="#fff"><circle cx="2" cy="2" r=".7"/><circle cx="5" cy="2" r=".7"/><circle cx="8" cy="2" r=".7"/><circle cx="11" cy="2" r=".7"/><circle cx="3.5" cy="4.5" r=".7"/><circle cx="6.5" cy="4.5" r=".7"/><circle cx="9.5" cy="4.5" r=".7"/><circle cx="2" cy="7" r=".7"/><circle cx="5" cy="7" r=".7"/><circle cx="8" cy="7" r=".7"/><circle cx="11" cy="7" r=".7"/></g></svg>
                         <span class="lang-code">EN</span>
                     </button>
@@ -139,7 +139,7 @@
 
     <div class="hero-grid">
         <!-- Upload Zone -->
-        <div id="uploadZone" class="panel" role="button" tabindex="0" aria-label="Upload Dispatch save file">
+        <div id="uploadZone" class="panel" role="button" tabindex="0" aria-describedby="uploadZoneHelp">
             <div class="panel-label">
                 <span>LENART Systems</span>
             </div>
@@ -221,6 +221,7 @@
             </div>
             <input type="file" id="fileInput" class="d-none" accept=".sav" aria-label="Dispatch save file">
         </div>
+        <span id="uploadZoneHelp" class="sr-only">Opens the file picker for SaveSlot0.sav to SaveSlot3.sav. You can also drop a .sav file here.</span>
         <section id="saveFinder" class="save-finder" aria-labelledby="saveFinderTitle">
             <div class="save-finder-head">
                 <div>

@@ -930,10 +930,10 @@
         const file = item.image ? item.image.split('/').pop() : '';
         const imgSrc = file ? `assets/img/choices/${escapeHtml(file)}` : '';
         const img = file ? `<img class="journey-item-img" src="${imgSrc}" alt="" loading="lazy" decoding="async">` : '';
-        const attrs = imgSrc
-            ? ` data-image="${imgSrc}" data-title="${escapeHtml(item.title)}" data-episode="${escapeHtml(episode)}" tabindex="0" role="button" aria-label="${uiLanguage === 'pt-BR' ? 'Ampliar evidência' : 'Enlarge evidence'}: ${escapeHtml(item.title)}"`
-            : '';
-        return `<li class="journey-item${imgSrc ? ' journey-item--clickable' : ''}"${attrs}>${img}<span class="journey-item-text">${escapeHtml(item.title)}</span></li>`;
+        if (!imgSrc) {
+            return `<li class="journey-item"><span class="journey-item-text">${escapeHtml(item.title)}</span></li>`;
+        }
+        return `<li class="journey-item journey-item--clickable" data-image="${imgSrc}" data-title="${escapeHtml(item.title)}" data-episode="${escapeHtml(episode)}"><button type="button" class="journey-item-btn">${img}<span class="journey-item-text">${escapeHtml(item.title)}</span></button></li>`;
     }
 
     function renderJourney(stats) {
@@ -1343,7 +1343,7 @@
                     const imageSrc = escapeHtml(choice.image);
                     const sceneTitle = cleanChoiceText(choice.text || 'Scene');
                     const srcset = thumbSrcset(choice.image);
-                    imageHtml = `<button type="button" class="choice-scene-thumb" data-image="${imageSrc}" data-title="${escapeHtml(sceneTitle)}" data-episode="${escapeHtml(scene || (choice.episode ? `EP ${choice.episode}` : 'SDN RECORDS'))}" aria-label="${pt ? 'Ampliar cena' : 'Enlarge scene'}: ${escapeHtml(sceneTitle)}"><img src="${imageSrc}"${srcset ? ` srcset="${escapeHtml(srcset)}" sizes="(max-width: 620px) 340px, 168px"` : ''} alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">Scene</span></button>`;
+                    imageHtml = `<button type="button" class="choice-scene-thumb" data-image="${imageSrc}" data-title="${escapeHtml(sceneTitle)}" data-episode="${escapeHtml(scene || (choice.episode ? `EP ${choice.episode}` : 'SDN RECORDS'))}" aria-label="${pt ? 'Cena' : 'Scene'}: ${escapeHtml(sceneTitle)}"><img src="${imageSrc}"${srcset ? ` srcset="${escapeHtml(srcset)}" sizes="(max-width: 620px) 340px, 168px"` : ''} alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">${pt ? 'Cena' : 'Scene'}</span></button>`;
                 }
                 let contextHtml = '';
                 if (contextEnabled) {
@@ -1573,7 +1573,7 @@
                 if (entry.image) {
                     const imageSrc = escapeHtml(entry.image);
                     const srcset = thumbSrcset(entry.image);
-                    imageHtml = `<button type="button" class="choice-scene-thumb planner-thumb" data-image="${imageSrc}" data-title="${escapeHtml(entry.text || 'Scene')}" data-episode="${escapeHtml(`EP ${entry.episode || '—'} · ${formatNodeLabel(entry.node)}`)}" aria-label="${pt ? 'Ampliar cena' : 'Enlarge scene'}: ${escapeHtml(entry.text || '')}"><img src="${imageSrc}"${srcset ? ` srcset="${escapeHtml(srcset)}" sizes="(max-width: 620px) 160px, 132px"` : ''} alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">${pt ? 'Cena' : 'Scene'}</span></button>`;
+                    imageHtml = `<button type="button" class="choice-scene-thumb planner-thumb" data-image="${imageSrc}" data-title="${escapeHtml(entry.text || 'Scene')}" data-episode="${escapeHtml(`EP ${entry.episode || '—'} · ${formatNodeLabel(entry.node)}`)}" aria-label="${pt ? 'Cena' : 'Scene'}: ${escapeHtml(entry.text || '')}"><img src="${imageSrc}"${srcset ? ` srcset="${escapeHtml(srcset)}" sizes="(max-width: 620px) 160px, 132px"` : ''} alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">${pt ? 'Cena' : 'Scene'}</span></button>`;
                 }
                 return `<li class="planner-card${picked ? ' planner-card--picked' : ''}">
                     <span class="planner-status">${picked ? (pt ? 'ESCOLHIDA' : 'PICKED') : (pt ? 'NÃO TESTADA' : 'UNTESTED')}</span>
@@ -2402,6 +2402,17 @@
             unknown: L('NOT IN SAVE', 'FORA DO SAVE'),
         };
         const statusSymbols = { earned: '★', locked: '×', unknown: '?' };
+        const actionFor = item => {
+            if (item.status === 'earned') return '';
+            const choiceLike = item.category === 'Choice' || item.id === 'ACH_DONUT' || item.id === 'ACH_STORE';
+            if (choiceLike) {
+                return `<button type="button" class="btn-mini trophy-action" data-jump-tab="dialogue-choices" data-open-planner="true">${escapeHtml(L('Open choice planner', 'Abrir planejador de escolhas'))}</button>`;
+            }
+            if (item.category === 'Story') {
+                return `<button type="button" class="btn-mini trophy-action" data-jump-tab="profile-analysis">${escapeHtml(L('Open run briefing', 'Abrir resumo da run'))}</button>`;
+            }
+            return `<span class="trophy-live-note">${escapeHtml(L('Live gameplay event — not fully derivable from save', 'Evento de gameplay ao vivo — não totalmente derivável do save'))}</span><button type="button" class="btn-mini trophy-action" data-jump-tab="profile-analysis">${escapeHtml(L('Open run briefing', 'Abrir resumo da run'))}</button>`;
+        };
         const card = item => `<article class="trophy-card trophy-card--${item.status}" data-trophy-id="${escapeHtml(item.id)}">
                 <div class="trophy-medal" aria-hidden="true">${statusSymbols[item.status] ?? '?'}</div>
                 <div class="trophy-card-body">
@@ -2412,15 +2423,19 @@
                     <h4 class="trophy-name">${escapeHtml(item.title)}</h4>
                     <div class="trophy-requirement">${escapeHtml(item.requirement)}</div>
                     <p class="trophy-evidence">${escapeHtml(item.reason)}</p>
+                    ${actionFor(item) ? `<div class="trophy-card-actions">${actionFor(item)}</div>` : ''}
                 </div>
             </article>`;
         const unknownItems = items.filter(item => item.status === 'unknown');
         const knownItems = items.filter(item => item.status !== 'unknown');
-        const filtered = trophyFilter === 'unknown'
-            ? unknownItems
-            : trophyFilter === 'earned' || trophyFilter === 'locked'
-                ? knownItems.filter(item => item.status === trophyFilter)
-                : knownItems;
+        const missingItems = items.filter(item => item.status !== 'earned');
+        const filtered = trophyFilter === 'missing'
+            ? missingItems
+            : trophyFilter === 'unknown'
+                ? unknownItems
+                : trophyFilter === 'earned' || trophyFilter === 'locked'
+                    ? knownItems.filter(item => item.status === trophyFilter)
+                    : knownItems;
         const cards = filtered.length
             ? filtered.map(card).join('')
             : `<div class="analysis-empty">${L('No trophies in this filter.', 'Nenhum troféu neste filtro.')}</div>`;
@@ -2442,6 +2457,7 @@
             </div>
             <div class="trophy-filters" id="trophyFilters" role="group" aria-label="${escapeHtml(L('Filter trophies', 'Filtrar troféus'))}">
                 ${filterButton('known', L('Known', 'Confirmados'), knownCount)}
+                ${filterButton('missing', L('Missing', 'Faltando'), counts.locked + counts.unknown)}
                 ${filterButton('earned', L('Earned', 'Ganhos'), counts.earned)}
                 ${filterButton('locked', L('Locked', 'Bloqueados'), counts.locked)}
                 ${filterButton('unknown', L('Not in save', 'Fora do save'), counts.unknown)}
@@ -3186,6 +3202,7 @@
 
     function applyLanguage() {
         const strings = UI_TEXT[uiLanguage] || UI_TEXT.en;
+        const pt = uiLanguage === 'pt-BR';
         document.documentElement.lang = uiLanguage;
         document.title = strings.title;
         const setHtml = (selector, value) => {
@@ -3205,6 +3222,7 @@
         };
         setText('#skipLink', strings.skipLink);
         setText('#retryUploadBtn', strings.retryUpload);
+        setText('#uploadZoneHelp', pt ? 'Abre o seletor de arquivo para SaveSlot0.sav até SaveSlot3.sav. Você também pode arrastar o .sav aqui.' : 'Opens the file picker for SaveSlot0.sav to SaveSlot3.sav. You can also drop a .sav file here.');
         setText('.record-label', strings.recordsLabel);
         setText('#statCopyHeader', strings.copyColumn);
         setText('#dispatchSubtitle', strings.subtitle);
@@ -3273,12 +3291,10 @@
         if (sortValueBtn) sortValueBtn.innerHTML = `${escapeHtml(strings.sortStatValue)} <span id="sortValueIcon"></span>`;
         setText('.stats-footnote', strings.statsFoot);
         setText('.footer-meta > span', strings.footer);
-        const pt = uiLanguage === 'pt-BR';
         const setAria = (selector, value) => {
             const el = document.querySelector(selector);
             if (el) el.setAttribute('aria-label', value);
         };
-        setAria('#uploadZone', pt ? 'Enviar arquivo de save do Dispatch' : 'Upload Dispatch save file');
         setAria('#saveFinderOs', pt ? 'Sistema operacional' : 'Operating system');
         setAria('.paper-tabs', pt ? 'Seções de análise do save' : 'Save analysis sections');
         setAria('#fileInput', pt ? 'Arquivo de save do Dispatch' : 'Dispatch save file');
@@ -3550,11 +3566,6 @@
                 }
             }
             return;
-        }
-        if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.matches?.('.journey-item--clickable')) {
-            e.preventDefault();
-            const item = document.activeElement;
-            openLightbox({ image: item.dataset.image, title: item.dataset.title, episode: item.dataset.episode });
         }
     });
 

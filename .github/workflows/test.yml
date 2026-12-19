@@ -17,8 +17,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run save/catalog/trophy/persona tests
-        run: npm test
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
       - uses: browser-actions/setup-chrome@v1
+      - name: Run save/catalog/trophy/persona/UI quality tests
+        run: npm test
+      - name: Run axe accessibility audit
+        run: npm run test:a11y
       - name: Run browser smoke test
         run: npm run test:browser
+      - name: Run dashboard flow test
+        run: npm run test:dashboard
+        env:
+          ARTIFACTS_DIR: test-artifacts
+      - name: Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: test-artifacts/
+          if-no-files-found: ignore
