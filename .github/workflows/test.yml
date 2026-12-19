@@ -41,6 +41,10 @@ jobs:
         run: npm run test:upload
         env:
           ARTIFACTS_DIR: test-artifacts
+      - name: Run ending planner & trophy guide flow test
+        run: npm run test:ending
+        env:
+          ARTIFACTS_DIR: test-artifacts
       - name: Run 200% zoom / 320px reflow test
         run: npm run test:reflow
         env:

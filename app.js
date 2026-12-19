@@ -28,6 +28,7 @@
         return map;
     })();
     import { buildReplayForks, buildRouteArchive, catalogProgress } from './endgame.js';
+import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_routes.js';
 
     const uploadZone     = document.getElementById('uploadZone');
     const fileInput      = document.getElementById('fileInput');
@@ -108,6 +109,7 @@
     let currentTrophyData = null;
     let trophyFilter = 'known';
     let selectedChoiceEpisode = 'all';
+    let selectedEndingTarget = 'true-hero';
     let spoilerGuardEpisode = 'all';
     let uiLanguage = 'en';
     let plannerEntries = null;
@@ -174,11 +176,11 @@
     let tickerTimer = null;
     let lastMemoIndex = -1;
 
-    // Verified from game assets:
-    // Cond_Visi_Good_Calculation: Var_RobertMentorCounter >= 40.0
-    // Cond_Sweet_Exit_Available: Var_SweetExitCounter >= 5.0
-    const MENTOR_HERO_THRESHOLD = 40;
-    const SWEET_EXIT_THRESHOLD = 5;
+    // Current thresholds after patch 1.0.16409 (19 Nov 2025):
+    // Mentor 45 (was 40) and Sweet Exit 10 (was 5).
+    // Verified across Polygon/Tpose/TheGamer/Reddit game-file threads and patch notes.
+    const MENTOR_HERO_THRESHOLD = 45;
+    const SWEET_EXIT_THRESHOLD = 10;
 
     uploadZone.addEventListener('click', () => fileInput.click());
     uploadZone.addEventListener('keydown', (e) => {
@@ -432,8 +434,8 @@
             sweetExitEl.textContent = val ?? '—';
             sweetExitEl.className = 'field-value' + (val == null ? '' : val >= SWEET_EXIT_THRESHOLD ? ' field-stat-good' : ' field-stat-warn');
             sweetExitEl.title = uiLanguage === 'pt-BR'
-                ? 'Sweet Exit: química com a Visi; 5+ libera a cena do vestiário no Ep. 7 (Cond_Sweet_Exit_Available)'
-                : 'Sweet Exit: chemistry with Invisigal; 5+ unlocks the Episode 7 locker-room scene (Cond_Sweet_Exit_Available)';
+                ? 'Sweet Exit: química com a Visi; 10+ libera a cena do vestiário no Ep. 7 (Cond_Sweet_Exit_Available)'
+                : 'Sweet Exit: chemistry with Invisigal; 10+ unlocks the Episode 7 locker-room scene (Cond_Sweet_Exit_Available)';
         }
 
         const relEl = document.getElementById('pf-relationship');
@@ -556,7 +558,7 @@
                 : (gap <= 0 ? `Threshold ${MENTOR_HERO_THRESHOLD} · met${gap < 0 ? ` (+${Math.abs(gap)})` : ''}` : `Threshold ${MENTOR_HERO_THRESHOLD} · ${gap} short`));
         } else {
             setWidth('pfMentorBar', 0);
-            setText('pf-mentor-note', pt ? 'Meta: 40' : 'Threshold: 40');
+            setText('pf-mentor-note', pt ? `Meta: ${MENTOR_HERO_THRESHOLD}` : `Threshold: ${MENTOR_HERO_THRESHOLD}`);
         }
         if (sweet != null) {
             setWidth('pfSweetBar', (sweet / 15) * 100);
@@ -565,7 +567,7 @@
                 : (sweet >= SWEET_EXIT_THRESHOLD ? `Threshold ${SWEET_EXIT_THRESHOLD} · met` : `Threshold ${SWEET_EXIT_THRESHOLD} · ${SWEET_EXIT_THRESHOLD - sweet} short`));
         } else {
             setWidth('pfSweetBar', 0);
-            setText('pf-sweet-note', pt ? 'Meta: 5' : 'Threshold: 5');
+            setText('pf-sweet-note', pt ? `Meta: ${SWEET_EXIT_THRESHOLD}` : `Threshold: ${SWEET_EXIT_THRESHOLD}`);
         }
         const heroAntiEl = document.getElementById('pf-hero-antihero');
         if (heroAntiEl) {
@@ -1068,7 +1070,7 @@
             </div>
         </div>
         <div class="romance-diagnostic">
-            <div class="romance-metric" title="${escapeHtml(L('Sweet Exit is the chemistry counter with Invisigal; 5+ unlocks the Episode 7 locker-room scene.', 'Sweet Exit é a química com a Visi; 5+ libera a cena do vestiário no Ep. 7.'))}"><span>${escapeHtml(L('Sweet Exit', 'Química com a Visi (Sweet Exit)'))}</span><strong>${route.sweet ?? '—'} / ${SWEET_EXIT_THRESHOLD}</strong></div>
+            <div class="romance-metric" title="${escapeHtml(L('Sweet Exit is the chemistry counter with Invisigal; 10+ unlocks the Episode 7 locker-room scene.', 'Sweet Exit é a química com a Visi; 10+ libera a cena do vestiário no Ep. 7.'))}"><span>${escapeHtml(L('Sweet Exit', 'Química com a Visi (Sweet Exit)'))}</span><strong>${route.sweet ?? '—'} / ${SWEET_EXIT_THRESHOLD}</strong></div>
             <div class="romance-metric"><span>${escapeHtml(L('Leaned In', 'Retribuiu o beijo (Visi)'))}</span><strong>${route.leanedIn ? L('YES', 'SIM') : L('NO', 'NÃO')}</strong></div>
         </div>`;
 
@@ -1162,6 +1164,7 @@
                 onlySpecificImage: Boolean(onlySpecificImage?.checked),
                 showQte: Boolean(showQte?.checked),
                 choiceSort: choiceSort?.value || 'chronological',
+                endingTarget: selectedEndingTarget,
             }));
         } catch {}
     }
@@ -1190,6 +1193,7 @@
         if (choiceSort) {
             choiceSort.value = ['chronological', 'episode', 'rarest'].includes(prefs.choiceSort) ? prefs.choiceSort : 'chronological';
         }
+        if (ROUTE_TARGETS.some(target => target.id === prefs.endingTarget)) selectedEndingTarget = prefs.endingTarget;
         syncChoiceModeButtons();
     }
 
@@ -1514,6 +1518,127 @@
         return { profile, maxSaveEpisode, groups };
     }
 
+    function buildEndingPlannerHtml() {
+        if (!allStats || !Object.keys(allStats).length) return '';
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
+        const summary = buildProfileSummary(allStats, allChoices);
+        const plan = buildEndingPlan(selectedEndingTarget, { stats: allStats, choices: allChoices, summary });
+        const target = plan.target;
+        const effectLabels = {
+            hero: [L('Hero', 'Herói'), 'hero'],
+            antihero: [L('Antihero', 'Anti-herói'), 'anti'],
+            mentor: ['Mentor', 'mentor'],
+            sweet: [L('Sweet Exit', 'Química'), 'sweet'],
+        };
+        const effectChips = effects => {
+            const parts = [];
+            for (const [key, [label, tone]] of Object.entries(effectLabels)) {
+                const value = effects?.[key];
+                if (!value) continue;
+                parts.push(`<span class="ending-effect ending-effect--${tone}">${value > 0 ? '+' : ''}${value} ${escapeHtml(label)}</span>`);
+            }
+            return parts.join('');
+        };
+        const statusLabels = {
+            done: L('On track', 'No caminho'),
+            different: L('Different', 'Diferente'),
+            upcoming: L('Upcoming', 'A jogar'),
+            missing: L('Not recorded', 'Não registrada'),
+        };
+        const tr = text => pt ? translateCoreText(text) : text;
+        const stepText = text => escapeHtml(tr(cleanChoiceText(text || '')));
+        const progressHtml = plan.summary.rows.map(row => `
+            <span class="ending-progress-chip${row.met ? ' is-met' : ''}">
+                ${escapeHtml(L(row.labelEn, row.labelPt))}: <strong>${row.value == null ? '—' : escapeHtml(String(row.value))}</strong>
+                <span>${escapeHtml(row.goal)}</span>${row.met ? ' ✓' : ''}
+            </span>`).join('');
+        const targetOptions = ROUTE_TARGETS.map(item =>
+            `<option value="${escapeHtml(item.id)}"${item.id === target.id ? ' selected' : ''}>${escapeHtml(L(item.titleEn, item.titlePt))}</option>`
+        ).join('');
+        const warning = (pt ? plan.warningPt : plan.warningEn) || '';
+        const doneCount = plan.steps.filter(step => step.status === 'done').length;
+        const diffCount = plan.steps.filter(step => step.status === 'different').length;
+        const upcomingCount = plan.steps.filter(step => step.status === 'upcoming').length;
+        const first = plan.firstPending;
+        const firstHtml = first ? (() => {
+            const note = pt ? first.notePt : first.noteEn;
+            return `<div class="ending-next">
+                <div class="ending-next-head">
+                    <span class="ending-ep">EP ${first.episode}</span>
+                    <span class="ending-next-kicker">${escapeHtml(L('Next choice on this route', 'Próxima escolha desta rota'))}</span>
+                    <span class="ending-status ending-status--${first.status}">${escapeHtml(statusLabels[first.status] || first.status)}</span>
+                </div>
+                <div class="ending-next-body">
+                    <div class="ending-choice-text">${stepText(first.recommended.text)}</div>
+                    <div class="ending-effects">${effectChips(first.recommended.effects)}</div>
+                    ${first.context ? `<div class="ending-context">${stepText(first.context)}</div>` : ''}
+                    ${first.status === 'different' && first.chosen ? `<div class="ending-chosen">${escapeHtml(L('Your save picked:', 'Seu save escolheu:'))} ${stepText(first.chosen.text)}</div>` : ''}
+                    ${note ? `<div class="ending-note">${escapeHtml(note)}</div>` : ''}
+                </div>
+                <button type="button" class="btn-mini ending-open-btn" data-jump-tab="dialogue-choices" data-open-planner="true" data-jump-episode="${first.episode}">${escapeHtml(L('Open in planner', 'Abrir no planejador'))}</button>
+            </div>`;
+        })() : `<div class="ending-done">${escapeHtml(L('Every route step is already on track in this save.', 'Todas as escolhas da rota já estão no caminho neste save.'))}</div>`;
+
+        const byEpisode = new Map();
+        for (const step of plan.steps) {
+            if (!byEpisode.has(step.episode)) byEpisode.set(step.episode, []);
+            byEpisode.get(step.episode).push(step);
+        }
+        const routeStepsHtml = [...byEpisode.entries()].sort((a, b) => a[0] - b[0]).map(([episode, steps]) => `
+            <div class="ending-episode-group">
+                <div class="ending-episode-title">EP ${episode}</div>
+                <ul class="ending-steps">${steps.map(step => {
+                    const note = pt ? step.notePt : step.noteEn;
+                    return `<li class="ending-step ending-step--${step.status}">
+                        <span class="ending-step-dot" aria-hidden="true"></span>
+                        <div class="ending-step-body">
+                            <div class="ending-step-head">
+                                <strong class="ending-step-choice">${stepText(step.recommended.text)}</strong>
+                                <span class="ending-status ending-status--${step.status}">${escapeHtml(statusLabels[step.status] || step.status)}</span>
+                            </div>
+                            <div class="ending-effects">${effectChips(step.recommended.effects)}</div>
+                            ${step.status === 'different' && step.chosen ? `<div class="ending-chosen">${escapeHtml(L('Your save picked:', 'Seu save escolheu:'))} ${stepText(step.chosen.text)}</div>` : ''}
+                            ${note ? `<div class="ending-note">${escapeHtml(note)}</div>` : ''}
+                        </div>
+                    </li>`;
+                }).join('')}</ul>
+            </div>`).join('');
+        const gameplayHtml = plan.gameplay.length ? `<div class="ending-gameplay">
+            <div class="ending-section-title">${escapeHtml(L('Gameplay that counts', 'Gameplay que conta'))}</div>
+            <ul class="ending-gameplay-list">${plan.gameplay.map(action => `<li>${escapeHtml(L(action.en, action.pt))}</li>`).join('')}</ul>
+        </div>` : '';
+        const sourceText = L('Choice deltas checked against Polygon episode guides, Tpose Gaming walkthroughs and TheGamer/Steam guides; thresholds use patch 1.0.16409 (Mentor 45, Sweet Exit 10). Minor dialogue options do not change these counters.', 'Deltas das escolhas conferidos nos guias por episódio do Polygon, nas walkthroughs do Tpose Gaming e nos guias do TheGamer/Steam; limiares do patch 1.0.16409 (Mentor 45, Química 10). Escolhas menores de diálogo não alteram esses contadores.');
+
+        return `<section class="ending-planner" id="endingPlanner" aria-labelledby="endingPlannerTitle">
+            <div class="ending-planner-head">
+                <div>
+                    <div class="ending-kicker">${escapeHtml(L('Ending planner', 'Planejador de final'))}</div>
+                    <h3 class="ending-title" id="endingPlannerTitle">${escapeHtml(L('Pick a target ending and follow the route', 'Escolha o final desejado e siga a rota'))}</h3>
+                    <p class="ending-summary">${escapeHtml(L(target.summaryEn, target.summaryPt))}</p>
+                </div>
+                <label class="ending-target-label" for="endingTargetSelect">${escapeHtml(L('Target', 'Objetivo'))}
+                    <select id="endingTargetSelect" class="choice-select ending-target-select">${targetOptions}</select>
+                </label>
+            </div>
+            <div class="ending-progress">${progressHtml}</div>
+            ${warning ? `<div class="ending-warning">${escapeHtml(warning)}</div>` : ''}
+            <div class="ending-stats-line">${escapeHtml(L(
+                `${doneCount}/${plan.steps.length} route choices already match · ${diffCount} different · ${upcomingCount} still ahead · route dialogue total: +${plan.projected.hero} Hero / +${plan.projected.antihero} Antihero / +${plan.projected.mentor} Mentor / +${plan.projected.sweet} Sweet Exit`,
+                `${doneCount}/${plan.steps.length} escolhas da rota já batem · ${diffCount} diferentes · ${upcomingCount} ainda por jogar · total das escolhas da rota: +${plan.projected.hero} Herói / +${plan.projected.antihero} Anti-herói / +${plan.projected.mentor} Mentor / +${plan.projected.sweet} Química`
+            ))}</div>
+            ${firstHtml}
+            <details class="ending-route-details">
+                <summary>${escapeHtml(L(`Full route (${plan.steps.length} choices) + gameplay`, `Rota completa (${plan.steps.length} escolhas) + gameplay`))}</summary>
+                <div class="ending-route-inner">
+                    ${routeStepsHtml}
+                    ${gameplayHtml}
+                    <div class="ending-sources">${escapeHtml(sourceText)}</div>
+                </div>
+            </details>
+        </section>`;
+    }
+
     function buildPlannerNextStepHtml() {
         const data = collectNextStepGroups();
         if (!data || !data.groups.length) return '';
@@ -1595,6 +1720,7 @@
         html += `<div class="choice-planner-intro"><strong>${pt ? 'Catálogo completo' : 'Full catalog'}</strong> — ${pt
             ? 'todas as opções; as já escolhidas neste save ficam marcadas.'
             : 'every option; choices already picked in this save are marked.'}</div>`;
+        html += buildEndingPlannerHtml();
         html += buildPlannerNextStepHtml();
         for (const episode of episodes) {
             const items = byEpisode.get(episode);
@@ -1638,6 +1764,15 @@
         html += '</div>';
         choicesList.innerHTML = html;
     }
+
+    choicesList?.addEventListener('change', (e) => {
+        if (e.target?.id !== 'endingTargetSelect') return;
+        const next = e.target.value;
+        if (!ROUTE_TARGETS.some(target => target.id === next)) return;
+        selectedEndingTarget = next;
+        saveUiPreferences();
+        renderChoicePlanner();
+    });
 
     choicesList?.addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-planner-episode]');
@@ -2510,6 +2645,7 @@
                     <h4 class="trophy-name">${escapeHtml(item.title)}</h4>
                     <div class="trophy-requirement">${escapeHtml(item.requirement)}</div>
                     <p class="trophy-evidence">${escapeHtml(item.reason)}</p>
+                    ${item.guideEn ? `<details class="trophy-guide"><summary>${escapeHtml(L('How to unlock', 'Como obter'))}</summary><p>${escapeHtml(L(item.guideEn, item.guidePt))}</p></details>` : ''}
                     ${actionFor(item) ? `<div class="trophy-card-actions">${actionFor(item)}</div>` : ''}
                 </div>
             </article>`;
@@ -2558,7 +2694,7 @@
             <div class="trophy-grid" id="trophyGrid">${cards}</div>
             ${extraCards}
             ${unknownDetails}
-            <div class="trophy-footnote">${L('Platinum requires all 35 other achievements. Community-choice and timed gameplay trophies depend on live game state, so the save alone cannot confirm them.', 'O platina exige as outras 35 conquistas. Troféus de escolha comunitária e eventos com tempo dependem do estado ao vivo do jogo, então o save sozinho não confirma.')}</div>`;
+            <div class="trophy-footnote">${L('Platinum requires all 35 other achievements. Community-choice and timed gameplay trophies depend on live game state, so the save alone cannot confirm them. Unlock guides checked against Polygon, TheGamer, games.gg, Tpose Gaming and Steam community guides (2025–2026).', 'O platina exige as outras 35 conquistas. Troféus de escolha comunitária e eventos com tempo dependem do estado ao vivo do jogo, então o save sozinho não confirma. Guias de desbloqueio conferidos no Polygon, TheGamer, games.gg, Tpose Gaming e guias da comunidade Steam (2025–2026).')}</div>`;
     }
 
     function renderTrophies(stats, choices, gameplay) {

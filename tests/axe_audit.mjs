@@ -30,10 +30,15 @@ async function auditLoadedViews(lang) {
     }
     await page.evalJs(`document.querySelector('.paper-tab[data-tab="trophy-case"]')?.click(); document.querySelector('[data-trophy-filter="missing"]')?.click()`);
     await new Promise(r => setTimeout(r, 120));
+    await page.evalJs(`document.querySelector('#trophyGrid .trophy-guide')?.setAttribute('open', '')`);
+    await new Promise(r => setTimeout(r, 80));
     await audit(`${lang}:trophies-missing`);
     await page.evalJs(`document.querySelector('.paper-tab[data-tab="dialogue-choices"]')?.click(); document.querySelector('[data-choice-mode="planner"]')?.click()`);
     await new Promise(r => setTimeout(r, 180));
     await audit(`${lang}:choices-planner`);
+    await page.evalJs(`document.querySelector('#endingPlanner .ending-route-details')?.setAttribute('open', '')`);
+    await new Promise(r => setTimeout(r, 80));
+    await audit(`${lang}:ending-planner-expanded`);
 }
 
 try {

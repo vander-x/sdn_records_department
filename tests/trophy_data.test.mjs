@@ -15,7 +15,7 @@ const storeTwinkies = choice_node_catalog[storeNode].options[0];
 
 const base = buildTrophies({
     stats: {
-        'NV_RobertMentorCounter': 42,
+        'NV_RobertMentorCounter': 46,
         'BV_Robert Killed Shroud': 1,
         'BV_Cut Sonar': 0,
         'BV_Chose Waterboy': 1,
@@ -117,6 +117,19 @@ assert.equal(oppositeStatus.ACH_SCEN_SUCCESS, 'locked');
 assert.equal(oppositeStatus.ACH_SCEN_PERFECT, 'locked');
 assert.equal(oppositeStatus.ACH_HERO_MAX, 'locked');
 assert.equal(oppositeStatus.ACH_STAT_MAX, 'locked');
+
+for (const [mentor, expected] of [[44, 'locked'], [45, 'earned']]) {
+    const check = buildTrophies({
+        stats: { 'NV_RobertMentorCounter': mentor, 'BV_Robert Killed Shroud': 0 },
+        choices: [],
+        gameplay: null,
+    });
+    assert.equal(check.items.find(item => item.id === 'ACH_MENTOR_SUCCESS').status, expected);
+}
+for (const trophy of trophy_catalog) {
+    assert.ok(trophy.guideEn && trophy.guideEn.length > 20, `missing EN guide: ${trophy.id}`);
+    assert.ok(trophy.guidePt && trophy.guidePt.length > 20, `missing PT guide: ${trophy.id}`);
+}
 
 const empty = buildTrophies({ stats: {}, choices: [], gameplay: null });
 assert.equal(empty.counts.total, 36);

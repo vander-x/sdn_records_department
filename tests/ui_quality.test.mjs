@@ -60,6 +60,12 @@ assert.match(app, /trophy-filter.*data-trophy-filter="\$\{value\}"|data-trophy-f
 assert.match(app, /trophyFilter === 'missing'/, 'trophy missing filter should exist');
 assert.match(app, /trophy-action/, 'trophies need actionable buttons');
 assert.match(app, /class="choice-more"/, 'choices list needs a show-all disclosure');
+assert.match(app, /function buildEndingPlannerHtml/, 'ending planner UI missing');
+assert.match(app, /id="endingPlanner"/, 'ending planner container missing');
+assert.match(app, /id="endingTargetSelect"/, 'ending target select missing');
+assert.match(app, /trophy-guide/, 'trophy unlock guides missing');
+assert.match(app, /MENTOR_HERO_THRESHOLD = 45;/, 'Mentor threshold should be 45');
+assert.match(app, /SWEET_EXIT_THRESHOLD = 10;/, 'Sweet Exit threshold should be 10');
 assert.match(app, /const visibleLimit = 6;/, 'dashboard lists should cap the first view');
 assert.doesNotMatch(html, /id="showContext"\s+checked/, 'preceding-line context should start collapsed/off');
 assert.match(app, /Resumo do turno \/\/ avaliação de desempenho/, 'dashboard copy should use natural PT shift wording');

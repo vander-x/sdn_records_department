@@ -8,8 +8,8 @@ import { choice_global_stats } from '../choice_global_stats.js';
 export const COMPLETED_STATS = {
     'NV_Robert Hero': 20,
     'NV_Robert Antihero': 6,
-    'NV_RobertMentorCounter': 42,
-    'NV_SweetExitCounter': 9,
+    'NV_RobertMentorCounter': 46,
+    'NV_SweetExitCounter': 11,
     'BV_Told Team Robert': 0,
     'BV_Untie Invisigal': 1,
     'BV_Save ZTeamer': 1,

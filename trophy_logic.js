@@ -3,7 +3,7 @@ import { choice_catalog } from './choice_catalog.js';
 import { choice_node_catalog } from './choice_nodes.js';
 import { choice_global_stats } from './choice_global_stats.js';
 
-const MENTOR_HERO_THRESHOLD = 40;
+const MENTOR_HERO_THRESHOLD = 45;
 const HERO_MAX_RANK = 10;
 const STAT_MAX_RANK = 10;
 const MAX_SYNERGY_LEVEL = 3;
