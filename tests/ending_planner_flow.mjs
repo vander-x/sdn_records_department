@@ -24,8 +24,18 @@ const page = await launchPage({ url: 'about:blank' });
 try {
     await page.navigate(await makeSamplePermalink(baseUrl, MIDRUN_STATS));
     await setLanguage(page, 'en');
-    await page.evalJs(`document.querySelector('.paper-tab[data-tab="dialogue-choices"]')?.click(); document.querySelector('[data-choice-mode="planner"]')?.click()`);
-    await wait(300);
+    const ctaPresent = await page.evalJs(`Boolean(document.querySelector('#runDebriefCard .debrief-plan-btn'))`);
+    assert.equal(ctaPresent, true, 'Summary should expose a Plan target ending CTA');
+    await page.evalJs(`document.querySelector('#runDebriefCard .debrief-plan-btn')?.click()`);
+    await wait(320);
+    const ctaOpened = JSON.parse(await page.evalJs(`JSON.stringify({
+        tab: document.querySelector('.paper-tab.active')?.dataset.tab || '',
+        planner: Boolean(document.getElementById('plannerMode')?.checked),
+        endingPlanner: Boolean(document.getElementById('endingPlanner')),
+    })`));
+    assert.equal(ctaOpened.tab, 'dialogue-choices');
+    assert.equal(ctaOpened.planner, true);
+    assert.equal(ctaOpened.endingPlanner, true);
 
     const initial = JSON.parse(await page.evalJs(`JSON.stringify({
         hasPlanner: Boolean(document.getElementById('endingPlanner')),

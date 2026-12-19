@@ -5094,3 +5094,76 @@ body { font-size: 15px; }
     .ending-target-label { width: 100%; }
     .ending-target-select { width: 100%; min-width: 0; }
 }
+
+/* Usability pass: ending planner focus + trophy guide affordance */
+.debrief-head-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+}
+.debrief-plan-btn {
+    border: 2px solid #000;
+    background: var(--game-yellow);
+    font-weight: 900;
+}
+.ending-planner-copy { flex: 1 1 360px; min-width: 0; }
+.ending-how {
+    margin: 4px 0 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: #6b5a3e;
+}
+.ending-step-counter {
+    margin-left: auto;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #6b5a3e;
+}
+.ending-next-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 8px;
+}
+.ending-next-hint { font-size: 10px; color: #6b5a3e; }
+.ending-route-stats {
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: #5d4a2d;
+    padding: 6px 8px;
+    border: 1.5px dashed #c9b78f;
+    background: #fff7dd;
+}
+.ending-next .ending-open-btn { margin-top: 0; }
+.trophy-guide-hint {
+    margin: 4px 0 0;
+    padding: 5px 8px;
+    border-left: 4px solid var(--game-yellow);
+    background: #fff7dd;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #4d3a1d;
+}
+.trophy-guide > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border: 2px solid #000;
+    background: #fff7dd;
+    box-shadow: 2px 2px 0 #000;
+    color: #17110a;
+}
+.trophy-guide > summary::before { content: '▸'; font-size: 10px; }
+.trophy-guide[open] > summary::before { content: '▾'; }
+.trophy-guide[open] > summary { margin-bottom: 4px; }
+.trophy-guide > summary:focus-visible {
+    outline: 3px solid var(--game-cyan);
+    outline-offset: 2px;
+}
+@media (max-width: 620px) {
+    .debrief-head-side { align-items: flex-start; }
+    .ending-step-counter { margin-left: 0; }
+}

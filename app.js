@@ -1522,6 +1522,7 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
         if (!allStats || !Object.keys(allStats).length) return '';
         const pt = uiLanguage === 'pt-BR';
         const L = (en, ptText) => pt ? ptText : en;
+        const tr = text => pt ? translateCoreText(text) : text;
         const summary = buildProfileSummary(allStats, allChoices);
         const plan = buildEndingPlan(selectedEndingTarget, { stats: allStats, choices: allChoices, summary });
         const target = plan.target;
@@ -1541,12 +1542,11 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
             return parts.join('');
         };
         const statusLabels = {
-            done: L('On track', 'No caminho'),
-            different: L('Different', 'Diferente'),
-            upcoming: L('Upcoming', 'A jogar'),
-            missing: L('Not recorded', 'Não registrada'),
+            done: L('On track', 'Já está certo'),
+            different: L('Different', 'Você fez diferente'),
+            upcoming: L('Upcoming', 'Ainda vai jogar'),
+            missing: L('Not recorded', 'Não registrada nesta run'),
         };
-        const tr = text => pt ? translateCoreText(text) : text;
         const stepText = text => escapeHtml(tr(cleanChoiceText(text || '')));
         const progressHtml = plan.summary.rows.map(row => `
             <span class="ending-progress-chip${row.met ? ' is-met' : ''}">
@@ -1560,25 +1560,34 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
         const doneCount = plan.steps.filter(step => step.status === 'done').length;
         const diffCount = plan.steps.filter(step => step.status === 'different').length;
         const upcomingCount = plan.steps.filter(step => step.status === 'upcoming').length;
+        const missingCount = plan.steps.filter(step => step.status === 'missing').length;
         const first = plan.firstPending;
+        const firstIndex = first ? plan.steps.indexOf(first) + 1 : 0;
+        const nextKicker = first && first.status === 'different'
+            ? L('Change this choice on your route', 'Troque esta escolha na sua rota')
+            : L('Next choice in the game', 'Próxima escolha no jogo');
         const firstHtml = first ? (() => {
             const note = pt ? first.notePt : first.noteEn;
             return `<div class="ending-next">
                 <div class="ending-next-head">
                     <span class="ending-ep">EP ${first.episode}</span>
-                    <span class="ending-next-kicker">${escapeHtml(L('Next choice on this route', 'Próxima escolha desta rota'))}</span>
+                    <span class="ending-next-kicker">${escapeHtml(nextKicker)}</span>
                     <span class="ending-status ending-status--${first.status}">${escapeHtml(statusLabels[first.status] || first.status)}</span>
+                    <span class="ending-step-counter">${escapeHtml(L(`Step ${firstIndex} of ${plan.steps.length}`, `Passo ${firstIndex} de ${plan.steps.length}`))}</span>
                 </div>
                 <div class="ending-next-body">
                     <div class="ending-choice-text">${stepText(first.recommended.text)}</div>
                     <div class="ending-effects">${effectChips(first.recommended.effects)}</div>
                     ${first.context ? `<div class="ending-context">${stepText(first.context)}</div>` : ''}
-                    ${first.status === 'different' && first.chosen ? `<div class="ending-chosen">${escapeHtml(L('Your save picked:', 'Seu save escolheu:'))} ${stepText(first.chosen.text)}</div>` : ''}
+                    ${first.status === 'different' && first.chosen ? `<div class="ending-chosen">${escapeHtml(L('In your save you picked:', 'No seu save você escolheu:'))} ${stepText(first.chosen.text)}</div>` : ''}
                     ${note ? `<div class="ending-note">${escapeHtml(note)}</div>` : ''}
                 </div>
-                <button type="button" class="btn-mini ending-open-btn" data-jump-tab="dialogue-choices" data-open-planner="true" data-jump-episode="${first.episode}">${escapeHtml(L('Open in planner', 'Abrir no planejador'))}</button>
+                <div class="ending-next-actions">
+                    <button type="button" class="btn-mini ending-open-btn" data-jump-tab="dialogue-choices" data-open-planner="true" data-jump-episode="${first.episode}">${escapeHtml(L('Open this episode in the catalog', 'Abrir este episódio no catálogo'))}</button>
+                    <span class="ending-next-hint">${escapeHtml(L(`Opens the full catalog filtered on EP ${first.episode}.`, `Abre o catálogo filtrado no EP ${first.episode}.`))}</span>
+                </div>
             </div>`;
-        })() : `<div class="ending-done">${escapeHtml(L('Every route step is already on track in this save.', 'Todas as escolhas da rota já estão no caminho neste save.'))}</div>`;
+        })() : `<div class="ending-done">${escapeHtml(L('Every route step is already on track in this save.', 'Todas as escolhas da rota já estão certas neste save.'))}</div>`;
 
         const byEpisode = new Map();
         for (const step of plan.steps) {
@@ -1598,7 +1607,7 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
                                 <span class="ending-status ending-status--${step.status}">${escapeHtml(statusLabels[step.status] || step.status)}</span>
                             </div>
                             <div class="ending-effects">${effectChips(step.recommended.effects)}</div>
-                            ${step.status === 'different' && step.chosen ? `<div class="ending-chosen">${escapeHtml(L('Your save picked:', 'Seu save escolheu:'))} ${stepText(step.chosen.text)}</div>` : ''}
+                            ${step.status === 'different' && step.chosen ? `<div class="ending-chosen">${escapeHtml(L('In your save you picked:', 'No seu save você escolheu:'))} ${stepText(step.chosen.text)}</div>` : ''}
                             ${note ? `<div class="ending-note">${escapeHtml(note)}</div>` : ''}
                         </div>
                     </li>`;
@@ -1608,29 +1617,32 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
             <div class="ending-section-title">${escapeHtml(L('Gameplay that counts', 'Gameplay que conta'))}</div>
             <ul class="ending-gameplay-list">${plan.gameplay.map(action => `<li>${escapeHtml(L(action.en, action.pt))}</li>`).join('')}</ul>
         </div>` : '';
+        const pendingCount = upcomingCount + missingCount;
+        const routeStatsLine = L(
+            `In your save: ${doneCount} of ${plan.steps.length} route choices are already right · ${diffCount} ${diffCount === 1 ? 'needs' : 'need'} a different pick · ${pendingCount} not recorded yet. Route totals: +${plan.projected.hero} Hero / +${plan.projected.antihero} Antihero / +${plan.projected.mentor} Mentor / +${plan.projected.sweet} Sweet Exit.`,
+            `No seu save: ${doneCount} de ${plan.steps.length} escolhas da rota já estão certas · ${diffCount} ${diffCount === 1 ? 'precisa' : 'precisam'} de outra escolha · ${pendingCount} ${pendingCount === 1 ? 'ainda não registrada' : 'ainda não registradas'}. Total da rota: +${plan.projected.hero} Herói / +${plan.projected.antihero} Anti-herói / +${plan.projected.mentor} Mentor / +${plan.projected.sweet} Química.`
+        );
         const sourceText = L('Choice deltas checked against Polygon episode guides, Tpose Gaming walkthroughs and TheGamer/Steam guides; thresholds use patch 1.0.16409 (Mentor 45, Sweet Exit 10). Minor dialogue options do not change these counters.', 'Deltas das escolhas conferidos nos guias por episódio do Polygon, nas walkthroughs do Tpose Gaming e nos guias do TheGamer/Steam; limiares do patch 1.0.16409 (Mentor 45, Química 10). Escolhas menores de diálogo não alteram esses contadores.');
 
         return `<section class="ending-planner" id="endingPlanner" aria-labelledby="endingPlannerTitle">
             <div class="ending-planner-head">
-                <div>
+                <div class="ending-planner-copy">
                     <div class="ending-kicker">${escapeHtml(L('Ending planner', 'Planejador de final'))}</div>
-                    <h3 class="ending-title" id="endingPlannerTitle">${escapeHtml(L('Pick a target ending and follow the route', 'Escolha o final desejado e siga a rota'))}</h3>
+                    <h3 class="ending-title" id="endingPlannerTitle">${escapeHtml(L('Which ending do you want?', 'Qual final você quer?'))}</h3>
                     <p class="ending-summary">${escapeHtml(L(target.summaryEn, target.summaryPt))}</p>
+                    <p class="ending-how">${escapeHtml(L('Pick a target below. The big card shows the next choice to make; green means it already matches your save.', 'Escolha o objetivo abaixo. O card grande mostra a próxima escolha a fazer; verde significa que já está certo no seu save.'))}</p>
                 </div>
-                <label class="ending-target-label" for="endingTargetSelect">${escapeHtml(L('Target', 'Objetivo'))}
+                <label class="ending-target-label" for="endingTargetSelect">${escapeHtml(L('I want to finish as', 'Quero terminar como'))}
                     <select id="endingTargetSelect" class="choice-select ending-target-select">${targetOptions}</select>
                 </label>
             </div>
             <div class="ending-progress">${progressHtml}</div>
             ${warning ? `<div class="ending-warning">${escapeHtml(warning)}</div>` : ''}
-            <div class="ending-stats-line">${escapeHtml(L(
-                `${doneCount}/${plan.steps.length} route choices already match · ${diffCount} different · ${upcomingCount} still ahead · route dialogue total: +${plan.projected.hero} Hero / +${plan.projected.antihero} Antihero / +${plan.projected.mentor} Mentor / +${plan.projected.sweet} Sweet Exit`,
-                `${doneCount}/${plan.steps.length} escolhas da rota já batem · ${diffCount} diferentes · ${upcomingCount} ainda por jogar · total das escolhas da rota: +${plan.projected.hero} Herói / +${plan.projected.antihero} Anti-herói / +${plan.projected.mentor} Mentor / +${plan.projected.sweet} Química`
-            ))}</div>
             ${firstHtml}
             <details class="ending-route-details">
-                <summary>${escapeHtml(L(`Full route (${plan.steps.length} choices) + gameplay`, `Rota completa (${plan.steps.length} escolhas) + gameplay`))}</summary>
+                <summary>${escapeHtml(L(`See full route (${plan.steps.length} choices) + gameplay`, `Ver rota completa (${plan.steps.length} escolhas) + gameplay`))}</summary>
                 <div class="ending-route-inner">
+                    <div class="ending-route-stats">${escapeHtml(routeStatsLine)}</div>
                     ${routeStepsHtml}
                     ${gameplayHtml}
                     <div class="ending-sources">${escapeHtml(sourceText)}</div>
@@ -2416,7 +2428,10 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
                     <div class="analysis-headline">${completed ? L('Case closed', 'Turno encerrado') : L('Run in progress', 'Turno em andamento')}</div>
                     <p class="analysis-copy">${escapeHtml(summaryLine)}</p>
                 </div>
-                <div class="debrief-stamp${completed ? ' is-closed' : ''}">${L(completed ? 'FILE CLOSED' : 'OPEN FILE', completed ? 'ARQUIVO FECHADO' : 'ARQUIVO ABERTO')}</div>
+                <div class="debrief-head-side">
+                    <div class="debrief-stamp${completed ? ' is-closed' : ''}">${L(completed ? 'FILE CLOSED' : 'OPEN FILE', completed ? 'ARQUIVO FECHADO' : 'ARQUIVO ABERTO')}</div>
+                    <button type="button" class="btn-mini debrief-plan-btn" data-jump-tab="dialogue-choices" data-open-planner="true">${escapeHtml(L('Plan target ending', 'Planejar final'))}</button>
+                </div>
             </div>
             ${progressHtml}
             ${nextHtml}
@@ -2677,6 +2692,7 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
                     <div class="analysis-kicker">${L('SDN Trophy Case // Achievement Audit', 'Vitrine de Troféus SDN // Auditoria de Conquistas')}</div>
                     <h3 class="trophy-title">${L('What the save can prove', 'O que o save consegue provar')}</h3>
                     <p class="analysis-copy">${L('Official Dispatch trophies checked locally against save fields. Not a Steam or PSN sync; events the save does not record stay outside the save.', 'Troféus oficiais de Dispatch conferidos localmente contra campos do save. Não é sincronização com Steam ou PSN; eventos que o save não registra ficam fora do save.')}</p>
+                    <p class="trophy-guide-hint">${L('Open “How to unlock” on any trophy for the step-by-step guide.', 'Abra “Como obter” em qualquer troféu para ver o passo a passo.')}</p>
                 </div>
                 <div class="trophy-summary" aria-label="${escapeHtml(L('Trophy summary', 'Resumo de troféus'))}">
                     <div class="trophy-count trophy-count--earned"><strong>${counts.earned}</strong><span>${L('Earned', 'Ganhos')}</span></div>
@@ -3331,7 +3347,7 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
             labels: ['Mentor Score', 'Hero / Antihero', 'Sweet Exit', 'Terminations', 'New Hires', 'Interoffice Relationships'],
             tabs: { 'career-milestones': 'Career Milestones', interpersonal: 'Interpersonal', 'profile-analysis': 'Summary', 'trophy-case': 'Trophy Case', 'dialogue-choices': 'Dialogue Choices', 'official-use-only': 'Advanced' },
             modeMine: 'My choices',
-            modePlanner: 'Full catalog',
+            modePlanner: 'Catalog + Planner',
             advancedOptions: 'Advanced options',
             searchChoices: 'Search choice, speaker, or preceding line...',
             allSpeakers: 'All speakers',
@@ -3387,7 +3403,7 @@ import { ROUTE_TARGETS, buildEndingPlan, ROUTE_THRESHOLDS } from './ending_route
             labels: ['Nota de Mentor', 'Herói / Anti-herói', 'Química com a Visi (Sweet Exit)', 'Desligamentos', 'Novas Contratações', 'Relacionamentos Internos'],
             tabs: { 'career-milestones': 'Carreira', interpersonal: 'Interpessoal', 'profile-analysis': 'Resumo', 'trophy-case': 'Troféus', 'dialogue-choices': 'Escolhas', 'official-use-only': 'Avançado' },
             modeMine: 'Minhas escolhas',
-            modePlanner: 'Catálogo completo',
+            modePlanner: 'Catálogo + Planejador',
             advancedOptions: 'Opções avançadas',
             searchChoices: 'Buscar escolha, falante ou fala anterior...',
             allSpeakers: 'Todos os falantes',
