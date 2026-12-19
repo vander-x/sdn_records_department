@@ -111,6 +111,7 @@
     <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+<a class="skip-link" id="skipLink" href="#uploadZone">Skip to save upload</a>
 <div class="page">
 
     <header class="dispatch-header" id="dispatchHeader">
@@ -120,8 +121,6 @@
             <h1 class="dispatch-title" id="dispatchTitle" role="button" tabindex="0" title="Click to cycle job title">DISPATCH <span id="dispatchSubtitle">Save File Analyzer</span></h1>
             <div class="dispatch-tagline">CAREER MILESTONES · RELATIONSHIPS · DIALOGUE CHOICES · EPISODES 1–8</div>
             <div class="dispatch-header-tools">
-                <button type="button" class="header-chip" id="hrMemoBtn">&#x260E; HR memo</button>
-                <button type="button" class="header-chip" id="titleCycleBtn">&#x21BB; Job title</button>
                 <div class="lang-selector" id="langSelector" role="group" aria-label="Language / Idioma">
                     <button type="button" class="lang-option" data-lang="pt-BR" aria-pressed="false" title="Português (Brasil)" aria-label="Português (Brasil)">
                         <svg class="lang-flag" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" fill="#009c3b"/><path d="M14 1.8 26.4 10 14 18.2 1.6 10Z" fill="#ffdf00"/><circle cx="14" cy="10" r="4.1" fill="#002776"/><path d="M9.7 10.6c2.7-1.6 5.8-1.6 8.6-.5" fill="none" stroke="#fff" stroke-width="1.2"/></svg>
@@ -135,11 +134,6 @@
             </div>
         </div>
         <div class="dispatch-splat" aria-hidden="true">!</div>
-        <div class="dispatch-ticker" id="dispatchTicker" role="status" aria-live="polite" title="Click for next SDN Wire headline">
-            <span class="ticker-label">SDN WIRE</span>
-            <span class="ticker-text" id="tickerText">Loading hot gossip...</span>
-            <span class="ticker-next">next &rarr;</span>
-        </div>
     </header>
 
     <section id="saveFinder" class="save-finder" aria-labelledby="saveFinderTitle">
@@ -254,12 +248,17 @@
                     <button type="button" class="btn-mini" id="copyPermalinkBtn">Copy link</button>
                 </div>
             </div>
-            <button class="btn-eject" id="exportBtn" title="Download stats, choices, and profile analysis as JSON">&#x2913; Export</button>
-            <button class="btn-eject" id="exportMdBtn" title="Download a Markdown dossier">&#x2913; MD</button>
-            <button class="btn-eject" id="exportPngBtn" title="Download a shareable profile card as PNG (no save file included)">&#x1F5BC; PNG</button>
-            <button class="btn-eject" id="printBtn" title="Print or save this dossier as PDF">&#x2399; Print</button>
-            <button class="btn-eject" id="compareBtn" title="Compare this save with another SaveSlot file">&#x21C4; Compare</button>
-            <input type="file" id="compareInput" class="d-none" accept=".sav" aria-label="Second Dispatch save file for comparison">
+            <div class="export-menu-wrap" id="exportMenuWrap">
+                <button class="btn-eject" id="exportMenuBtn" aria-haspopup="true" aria-expanded="false">&#x2913; Export &#x25BE;</button>
+                <div class="export-menu" id="exportMenu" role="menu">
+                    <button type="button" class="export-menu-item" id="exportBtn" role="menuitem" title="Download stats, choices, and profile analysis as JSON">&#x2913; JSON</button>
+                    <button type="button" class="export-menu-item" id="exportMdBtn" role="menuitem" title="Download a Markdown dossier">&#x2913; MD</button>
+                    <button type="button" class="export-menu-item" id="exportPngBtn" role="menuitem" title="Download a shareable profile card as PNG (no save file included)">&#x1F5BC; PNG</button>
+                    <button type="button" class="export-menu-item" id="printBtn" role="menuitem" title="Print or save this dossier as PDF">&#x2399; Print</button>
+                    <button type="button" class="export-menu-item" id="compareBtn" role="menuitem" title="Compare this save with another SaveSlot file">&#x21C4; Compare</button>
+                    <input type="file" id="compareInput" class="d-none" accept=".sav" aria-label="Second Dispatch save file for comparison">
+                </div>
+            </div>
             <button class="btn-eject" id="ejectBtn">&#x23CF; Eject</button>
         </div>
 
@@ -358,7 +357,7 @@
                         <button class="paper-tab" id="tab-btn-profile-analysis" role="tab" aria-selected="false" aria-controls="tab-profile-analysis" data-tab="profile-analysis">Profile Analysis</button>
                         <button class="paper-tab" id="tab-btn-trophy-case" role="tab" aria-selected="false" aria-controls="tab-trophy-case" data-tab="trophy-case">Trophy Case</button>
                         <button class="paper-tab" id="tab-btn-dialogue-choices" role="tab" aria-selected="false" aria-controls="tab-dialogue-choices" data-tab="dialogue-choices">Dialogue Choices</button>
-                        <button class="paper-tab" id="tab-btn-official-use-only" role="tab" aria-selected="false" aria-controls="tab-official-use-only" data-tab="official-use-only">Official Use Only</button>
+                        <button class="paper-tab" id="tab-btn-official-use-only" role="tab" aria-selected="false" aria-controls="tab-official-use-only" data-tab="official-use-only">Raw Stats</button>
                     </div>
 
                     <div class="paper-tab-content active" id="tab-career-milestones" role="tabpanel" aria-labelledby="tab-btn-career-milestones">
@@ -375,22 +374,16 @@
 
                     <div class="paper-tab-content" id="tab-dialogue-choices" role="tabpanel" aria-labelledby="tab-btn-dialogue-choices">
                         <div class="choice-toolbar">
+                            <input type="checkbox" id="plannerMode" class="d-none" aria-hidden="true" tabindex="-1">
                             <div class="choice-toolbar-main">
+                                <div class="choice-mode-switch" role="group" aria-label="Choice view mode">
+                                    <button type="button" class="choice-mode-btn active" data-choice-mode="mine" aria-pressed="true">My choices</button>
+                                    <button type="button" class="choice-mode-btn" data-choice-mode="planner" aria-pressed="false">Full catalog</button>
+                                </div>
                                 <input type="search" id="choiceSearch" placeholder="Search choice, speaker, or context..." aria-label="Filter dialogue choices" autocomplete="off">
-                                <select id="choiceSpeakerFilter" class="choice-select" aria-label="Filter by speaker"><option value="all">All speakers</option></select>
-                                <select id="choiceSort" class="choice-select" aria-label="Sort dialogue choices">
-                                    <option value="chronological">Save order</option>
-                                    <option value="episode">Episode / scene</option>
-                                    <option value="rarest">Rarest first</option>
-                                </select>
                                 <span class="choice-count" id="choicesCount">0 choices</span>
                             </div>
-                            <div class="choice-toolbar-secondary">
-                                <label class="choice-toggle"><input type="checkbox" id="showContext" checked> Show context</label>
-                                <label class="choice-toggle"><input type="checkbox" id="onlyContext"> Only with line</label>
-                                <label class="choice-toggle"><input type="checkbox" id="onlySpecificImage"> Only specific stills</label>
-                                <label class="choice-toggle"><input type="checkbox" id="showQte"> Show QTE placeholders</label>
-                                <label class="choice-toggle"><input type="checkbox" id="plannerMode"> Choice planner (all options)</label>
+                            <div class="choice-toolbar-row">
                                 <label class="choice-toggle choice-spoiler">Spoiler guard
                                     <select id="spoilerGuard" class="choice-select choice-select--inline" aria-label="Hide spoilers after episode">
                                         <option value="all">Off</option>
@@ -404,16 +397,30 @@
                                         <option value="8">Up to EP 8</option>
                                     </select>
                                 </label>
+                                <details class="choice-advanced" id="choiceAdvanced">
+                                    <summary>Advanced options</summary>
+                                    <div class="choice-toolbar-secondary">
+                                        <select id="choiceSpeakerFilter" class="choice-select" aria-label="Filter by speaker"><option value="all">All speakers</option></select>
+                                        <select id="choiceSort" class="choice-select" aria-label="Sort dialogue choices">
+                                            <option value="chronological">Save order</option>
+                                            <option value="episode">Episode / scene</option>
+                                            <option value="rarest">Rarest first</option>
+                                        </select>
+                                        <label class="choice-toggle"><input type="checkbox" id="showContext" checked> Show context</label>
+                                        <label class="choice-toggle"><input type="checkbox" id="onlyContext"> Only with line</label>
+                                        <label class="choice-toggle"><input type="checkbox" id="onlySpecificImage"> Only specific stills</label>
+                                        <label class="choice-toggle"><input type="checkbox" id="showQte"> Show QTE placeholders</label>
+                                    </div>
+                                </details>
                             </div>
+                            <div class="choice-episode-filters" id="choiceEpisodeFilters" role="group" aria-label="Filter choices by episode"></div>
+                            <div class="choice-context-summary" id="choicesContextSummary"></div>
                         </div>
-                        <div class="choice-episode-filters" id="choiceEpisodeFilters" role="group" aria-label="Filter choices by episode"></div>
-                        <div class="choice-context-summary" id="choicesContextSummary"></div>
                         <div id="choicesList"></div>
                     </div>
 
                     <div class="paper-tab-content" id="tab-official-use-only" role="tabpanel" aria-labelledby="tab-btn-official-use-only">
                         <div class="paper-records-header">
-                            <span class="paper-section-title">Career Records</span>
                             <span class="record-count">Records: <span id="varCount">0</span></span>
                         </div>
                         <div class="search-row">
@@ -445,12 +452,23 @@
 </div>
 
 <footer class="page-footer">
-    <span>This is a fan-made utility. I am in no way affiliated with AdHoc Studios.</span>
-    <a href="https://github.com/vander-x/sdn_records_department" target="_blank" rel="noopener" class="footer-gh-link" aria-label="View source on GitHub">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
-        </svg>
-    </a>
+    <div class="footer-tools">
+        <button type="button" class="header-chip" id="hrMemoBtn">&#x260E; HR memo</button>
+        <button type="button" class="header-chip" id="titleCycleBtn">&#x21BB; Job title</button>
+        <div class="dispatch-ticker footer-ticker" id="dispatchTicker" role="status" aria-live="polite" title="Click for next SDN Wire headline">
+            <span class="ticker-label">SDN WIRE</span>
+            <span class="ticker-text" id="tickerText">Loading hot gossip...</span>
+            <span class="ticker-next">next &rarr;</span>
+        </div>
+    </div>
+    <div class="footer-meta">
+        <span>This is a fan-made utility. I am in no way affiliated with AdHoc Studios.</span>
+        <a href="https://github.com/vander-x/sdn_records_department" target="_blank" rel="noopener" class="footer-gh-link" aria-label="View source on GitHub">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
+            </svg>
+        </a>
+    </div>
 </footer>
 
 <div id="imageLightbox" class="image-lightbox d-none" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">

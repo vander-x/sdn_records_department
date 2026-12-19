@@ -50,6 +50,9 @@
     const saveFinderTitle = document.getElementById('saveFinderTitle');
     const saveFinderDetected = document.getElementById('saveFinderDetected');
     const saveFinderPrivacy = document.getElementById('saveFinderPrivacy');
+    const exportMenuBtn  = document.getElementById('exportMenuBtn');
+    const exportMenu     = document.getElementById('exportMenu');
+    const exportMenuWrap = document.getElementById('exportMenuWrap');
     const exportBtn      = document.getElementById('exportBtn');
     const exportMdBtn    = document.getElementById('exportMdBtn');
     const exportPngBtn   = document.getElementById('exportPngBtn');
@@ -98,7 +101,7 @@
     let allChoices = [];
     let allGameplay = null;
     let currentTrophyData = null;
-    let trophyFilter = 'all';
+    let trophyFilter = 'known';
     let selectedChoiceEpisode = 'all';
     let spoilerGuardEpisode = 'all';
     let uiLanguage = 'en';
@@ -312,7 +315,7 @@
             allStats = stats;
             allChoices = choices;
             allGameplay = gameplay;
-            trophyFilter = 'all';
+            trophyFilter = 'known';
             renderProfile(stats);
             resetStatsView();
             renderJourney(stats);
@@ -886,6 +889,9 @@
     function renderJourney(stats) {
         currentJourneyItems = resolveJourneyItems(stats);
         milestoneCollapsedEpisodes.clear();
+        const careerEpisodes = [...new Set(currentJourneyItems.filter(item => item.category === 'career').map(item => item.episode))]
+            .sort((a, b) => episodeNumber(a) - episodeNumber(b));
+        careerEpisodes.slice(0, -1).forEach(episode => milestoneCollapsedEpisodes.add(episode));
         if (milestoneEpisodeFilter !== 'all' && !currentJourneyItems.some(item => item.episode === milestoneEpisodeFilter)) {
             milestoneEpisodeFilter = 'all';
         }
@@ -927,8 +933,6 @@
         if (!filtered.length) {
             return void (el.innerHTML = html + '<div class="journey-empty">Nothing for that filter. The archivist is stalling.</div></div>');
         }
-
-        html += '<div class="journey-hint">Click a milestone to enlarge the evidence photo. Click an episode header to collapse the case.</div>';
 
         for (const episode of episodes) {
             const episodeItems = filtered.filter(item => item.episode === episode);
@@ -974,7 +978,7 @@
         html += `<div class="romance-banner">
             <div class="romance-portraits">${portraits}</div>
             <div class="romance-banner-copy">
-                <div class="analysis-kicker">Active romance route</div>
+                <h3 class="analysis-kicker">Active romance route</h3>
                 <div class="romance-status">${escapeHtml(status ?? 'Unknown')}</div>
                 <p class="romance-quip">${escapeHtml(status ? (quips[status] ?? 'HR is taking notes.') : 'No romance flags in this save. Either you’re mysterious or the file is shy.')}</p>
             </div>
@@ -1061,6 +1065,53 @@
         return node.replace(/^Node_SDN_/, '').replace(/_Choice$/, '');
     }
 
+    const UI_PREFS_KEY = 'sdn-ui-prefs-v1';
+
+    function readUiPreferences() {
+        try { return JSON.parse(sessionStorage.getItem(UI_PREFS_KEY) || '{}') || {}; } catch { return {}; }
+    }
+
+    function saveUiPreferences() {
+        try {
+            sessionStorage.setItem(UI_PREFS_KEY, JSON.stringify({
+                plannerMode: Boolean(plannerMode?.checked),
+                spoilerGuard: spoilerGuard?.value || 'all',
+                showContext: showContext ? Boolean(showContext.checked) : true,
+                onlyContext: Boolean(onlyContext?.checked),
+                onlySpecificImage: Boolean(onlySpecificImage?.checked),
+                showQte: Boolean(showQte?.checked),
+                choiceSort: choiceSort?.value || 'chronological',
+            }));
+        } catch {}
+    }
+
+    function syncChoiceModeButtons() {
+        const planner = Boolean(plannerMode?.checked);
+        document.querySelectorAll('.choice-mode-btn').forEach(btn => {
+            const active = (btn.dataset.choiceMode === 'planner') === planner;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', String(active));
+        });
+    }
+
+    function applyUiPreferences() {
+        const prefs = readUiPreferences();
+        if (plannerMode) plannerMode.checked = Boolean(prefs.plannerMode);
+        if (spoilerGuard) {
+            const guard = ['all', '1', '2', '3', '4', '5', '6', '7', '8'].includes(String(prefs.spoilerGuard)) ? String(prefs.spoilerGuard) : 'all';
+            spoilerGuard.value = guard;
+            spoilerGuardEpisode = guard === 'all' ? 'all' : Number(guard);
+        }
+        if (showContext) showContext.checked = prefs.showContext !== false;
+        if (onlyContext) onlyContext.checked = Boolean(prefs.onlyContext);
+        if (onlySpecificImage) onlySpecificImage.checked = Boolean(prefs.onlySpecificImage);
+        if (showQte) showQte.checked = Boolean(prefs.showQte);
+        if (choiceSort) {
+            choiceSort.value = ['chronological', 'episode', 'rarest'].includes(prefs.choiceSort) ? prefs.choiceSort : 'chronological';
+        }
+        syncChoiceModeButtons();
+    }
+
     function renderChoices(choices) {
         allChoices = choices ?? [];
         selectedChoiceEpisode = 'all';
@@ -1071,6 +1122,7 @@
         if (choiceSort) choiceSort.value = 'chronological';
         if (onlyContext) onlyContext.checked = false;
         if (onlySpecificImage) onlySpecificImage.checked = false;
+        applyUiPreferences();
         renderChoiceEpisodeFilters();
         renderChoiceSpeakerFilter();
         renderChoicesContextSummary();
@@ -1117,9 +1169,14 @@
         }
         const pt = uiLanguage === 'pt-BR';
         const guardNote = spoilerGuardEpisode !== 'all'
-            ? ` <span class="spoiler-guard-note">${pt ? `Spoiler guard ativo: escondendo depois do EP ${spoilerGuardEpisode}.` : `Spoiler guard active: hiding content after EP ${spoilerGuardEpisode}.`}</span>`
+            ? (pt ? ` Spoiler guard ativo: escondendo depois do EP ${spoilerGuardEpisode}.` : ` Spoiler guard active: hiding content after EP ${spoilerGuardEpisode}.`)
             : '';
-        choicesContextSummary.innerHTML = `<span>${pt ? 'Cobertura de transcrição:' : 'Transcript coverage:'}</span> <strong>${withContext}/${narrative.length}</strong> ${pt ? 'escolhas narrativas incluem a fala anterior; linhas ausentes são marcadas, não inventadas.' : 'narrative choices include a preceding line from the dialogue data. Missing lines are marked rather than invented.'}${guardNote}`;
+        const full = pt
+            ? `Cobertura de transcrição: ${withContext}/${narrative.length} escolhas narrativas incluem a fala anterior; linhas ausentes são marcadas, não inventadas.${guardNote}`
+            : `Transcript coverage: ${withContext}/${narrative.length} narrative choices include a preceding line from the dialogue data. Missing lines are marked rather than invented.${guardNote}`;
+        const compact = pt ? `Transcrição ${withContext}/${narrative.length}` : `Transcript ${withContext}/${narrative.length}`;
+        const guardShort = spoilerGuardEpisode !== 'all' ? ` · guard EP ${spoilerGuardEpisode}` : '';
+        choicesContextSummary.innerHTML = `<span class="choice-context-badge" title="${escapeHtml(full)}">${escapeHtml(compact + guardShort)} ⓘ</span>`;
     }
 
     function renderChoiceEpisodeFilters() {
@@ -1417,14 +1474,15 @@
         }
         const episodes = [...byEpisode.keys()].sort((a, b) => (a ?? 0) - (b ?? 0));
         let html = '<div class="journey-wrap planner-wrap">';
-        html += `<div class="choice-planner-intro"><strong>${pt ? 'Choice planner' : 'Choice planner'}</strong> — ${pt
-            ? 'todas as opções do catálogo, marcando as que já aparecem no save. Use a busca, filtros de episódio/falante e o spoiler guard.'
-            : 'every catalog option, with options already present in this save marked. Use search, episode/speaker filters, and the spoiler guard.'}</div>`;
+        html += `<div class="choice-planner-intro"><strong>${pt ? 'Catálogo completo' : 'Full catalog'}</strong> — ${pt
+            ? 'todas as opções; as já escolhidas neste save ficam marcadas.'
+            : 'every option; choices already picked in this save are marked.'}</div>`;
         html += buildPlannerNextStepHtml();
         for (const episode of episodes) {
             const items = byEpisode.get(episode);
             const pickedCount = items.filter(isPicked).length;
-            html += `<div class="journey-episode-title">${pt ? 'Episódio' : 'Episode'} ${episode || '—'} <span class="journey-episode-count">(${pickedCount} ${pt ? 'escolhidas' : 'picked'} / ${items.length})</span></div><ul class="choice-list planner-list">`;
+            const openEpisode = selectedChoiceEpisode === episode || episodes.length === 1;
+            html += `<details class="planner-episode"${openEpisode ? ' open' : ''}><summary class="journey-episode-title">${pt ? 'Episódio' : 'Episode'} ${episode || '—'} <span class="journey-episode-count">(${pickedCount} ${pt ? 'escolhidas' : 'picked'} / ${items.length})</span> <span class="planner-episode-toggle" aria-hidden="true"></span></summary><ul class="choice-list planner-list">`;
             html += items.map(entry => {
                 const picked = isPicked(entry);
                 const label = entry.text != null
@@ -1454,7 +1512,7 @@
                     </div>
                 </li>`;
             }).join('');
-            html += '</ul>';
+            html += '</ul></details>';
         }
         if (!episodes.length) {
             html += `<div class="journey-empty">${pt ? 'Nenhuma opção corresponde aos filtros. HR fingiu que não viu.' : 'No options match. HR is pretending not to notice.'}</div>`;
@@ -1493,6 +1551,7 @@
     onlyContext?.addEventListener('change', () => renderChoicesList());
     onlySpecificImage?.addEventListener('change', () => renderChoicesList());
     plannerMode?.addEventListener('change', () => {
+        syncChoiceModeButtons();
         renderChoiceSpeakerFilter();
         if (selectedChoiceEpisode !== 'all' && spoilerGuardEpisode !== 'all' && selectedChoiceEpisode > spoilerGuardEpisode) {
             selectedChoiceEpisode = 'all';
@@ -1501,6 +1560,15 @@
         renderChoicesContextSummary();
         renderChoicesList();
     });
+    document.querySelectorAll('[data-choice-mode]').forEach(btn => btn.addEventListener('click', () => {
+        const want = btn.dataset.choiceMode === 'planner';
+        if (!plannerMode || plannerMode.checked === want) return;
+        plannerMode.checked = want;
+        selectedChoiceEpisode = 'all';
+        if (choiceSearch) choiceSearch.value = '';
+        if (choiceSpeakerFilter) choiceSpeakerFilter.value = 'all';
+        plannerMode.dispatchEvent(new Event('change', { bubbles: true }));
+    }));
     spoilerGuard?.addEventListener('change', () => {
         spoilerGuardEpisode = spoilerGuard.value === 'all' ? 'all' : Number(spoilerGuard.value);
         if (spoilerGuardEpisode !== 'all' && selectedChoiceEpisode !== 'all' && selectedChoiceEpisode > spoilerGuardEpisode) {
@@ -1510,6 +1578,7 @@
         renderChoicesContextSummary();
         renderChoicesList();
     });
+    document.getElementById('tab-dialogue-choices')?.addEventListener('change', saveUiPreferences);
 
     function numberOrNull(value) {
         if (value == null || value === '') return null;
@@ -1690,30 +1759,6 @@
             tags: [...teamLabels, ...(relationship ? [`Route: ${relationship}`] : [])],
             insights,
         };
-    }
-
-    function renderMeterRow(label, value, max, note) {
-        const pct = value == null ? 0 : Math.max(0, Math.min(100, Math.round((value / max) * 100)));
-        const status = value == null
-            ? '<span class="analysis-status is-empty">No data</span>'
-            : value >= max
-                ? '<span class="analysis-status is-met">Threshold met</span>'
-                : `<span class="analysis-status is-short">${max - value} short</span>`;
-        return `<div class="analysis-meter-row">
-            <div class="analysis-meter-head"><span>${escapeHtml(label)}</span><strong>${value == null ? '—' : `${escapeHtml(String(value))} / ${max}`}</strong></div>
-            <div class="analysis-meter"><span style="width:${pct}%"></span></div>
-            <div class="analysis-meter-note">${status} · ${escapeHtml(note)}</div>
-        </div>`;
-    }
-
-    function renderBehaviorCard(kicker, metric, tone, description) {
-        const pct = metric.total ? Math.round((metric.ratio ?? 0) * 100) : 0;
-        return `<article class="analysis-card">
-            <div class="analysis-kicker">${escapeHtml(kicker)}</div>
-            <div class="analysis-headline">${escapeHtml(metric.label)}</div>
-            <div class="analysis-meter analysis-meter--${tone}"><span style="width:${pct}%"></span></div>
-            <div class="analysis-split"><span>${metric.done.length} / ${metric.total} tracked</span><span>${escapeHtml(description)}</span></div>
-        </article>`;
     }
 
     function buildHrVerdictsPt(summary) {
@@ -1916,7 +1961,7 @@
         }).join('');
         const roasts = buildRarityRoasts(choices);
         return `<article class="analysis-card analysis-card--wide rarest-card" id="rarestCard">
-            <div class="analysis-kicker">Rarest picks &amp; HR roasts</div>
+            <h3 class="analysis-kicker">Rarest picks &amp; HR roasts</h3>
             <p class="analysis-copy">Lowest global pick rates in your transcript (static snapshot). These rooms were quiet for a reason.</p>
             <div class="rarest-grid">
                 <ol class="rarest-list">${rows}</ol>
@@ -2087,7 +2132,7 @@
             <ul class="player-profile-run-list">${runNotes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
         </div>` : '';
         return `<article class="analysis-card analysis-card--wide player-profile-card${profile.partial ? ' player-profile-card--partial' : ''}" id="playerProfileCard">
-            <div class="analysis-kicker">Player persona // MBTI-inspired (fan-made)</div>
+            <h3 class="analysis-kicker">Player persona // MBTI-inspired (fan-made)</h3>
             <div class="player-profile-grid">
                 <div class="player-profile-code">
                     <div class="player-profile-label">Playstyle read</div>
@@ -2175,7 +2220,7 @@
         return `<article class="analysis-card analysis-card--wide debrief-card" id="runDebriefCard">
             <div class="debrief-head">
                 <div>
-                    <div class="analysis-kicker">${L('Run debrief // final performance review', 'Debrief da run // avaliação final de desempenho')}</div>
+                    <h3 class="analysis-kicker">${L('Run debrief // final performance review', 'Debrief da run // avaliação final de desempenho')}</h3>
                     <div class="analysis-headline">${completed ? L('Case closed', 'Caso encerrado') : L('Run in progress', 'Run em andamento')}</div>
                     <p class="analysis-copy">${escapeHtml(summaryLine)}</p>
                 </div>
@@ -2188,6 +2233,17 @@
                     L(
                         `Hero ${summary.alignment.hero ?? '—'} / Antihero ${summary.alignment.antihero ?? '—'}`,
                         `Herói ${summary.alignment.hero ?? '—'} / Anti-herói ${summary.alignment.antihero ?? '—'}`
+                    )
+                )}
+                ${tile(
+                    L('Route gates', 'Metas de rota'),
+                    L(
+                        `Mentor ${summary.mentor.score ?? '—'}/${summary.mentor.threshold} · Sweet ${summary.sweetExit.score ?? '—'}/${summary.sweetExit.threshold}`,
+                        `Mentor ${summary.mentor.score ?? '—'}/${summary.mentor.threshold} · Sweet ${summary.sweetExit.score ?? '—'}/${summary.sweetExit.threshold}`
+                    ),
+                    L(
+                        'Mentor 40+ unlocks Hero Visi · Sweet Exit 5+ enables the check',
+                        'Mentor 40+ libera Visi heroína · Sweet Exit 5+ habilita o teste'
                     )
                 )}
                 ${tile(L('Visi outcome', 'Resultado da Visi'), visiText, summary.visiOutcome || L('Not resolved', 'Não resolvido'))}
@@ -2205,6 +2261,14 @@
                 )}
                 ${tile(L('Trophies derived', 'Troféus derivados'), `${trophies.counts.earned} / ${trophies.counts.total}`, L(`${trophies.counts.locked} locked · ${trophies.counts.unknown} not in save`, `${trophies.counts.locked} bloqueados · ${trophies.counts.unknown} fora do save`))}
                 ${tile(L('Catalog seen', 'Catálogo visto'), `${catalog.seen} / ${catalog.total}`, L(`${catalog.percent}% of options`, `${catalog.percent}% das opções`))}
+            </div>
+            <div class="debrief-verdict hr-verdict-card">
+                <h4 class="analysis-kicker">${L('SDN HR verdict', 'Veredito do RH SDN')}</h4>
+                <blockquote class="hr-verdict-text" id="hrVerdictText">${escapeHtml(currentHrVerdicts[0] ?? '')}</blockquote>
+                <div class="hr-verdict-actions">
+                    <button type="button" class="btn-mini" id="rerollVerdictBtn">↻ Re-roll HR verdict</button>
+                    <button type="button" class="btn-mini" id="copyDossierBtn">Copy dossier</button>
+                </div>
             </div>
             ${rarest ? `<div class="debrief-rarest"><span>${L('Rarest pick', 'Escolha mais rara')}</span><strong>${escapeHtml(cleanChoiceText(rarest.text))}</strong><em>${rarest.globalStats.percent}% ${L('of players', 'dos jogadores')}</em></div>` : ''}
         </article>`;
@@ -2224,7 +2288,7 @@
             </div>
         </li>`).join('');
         return `<article class="analysis-card analysis-card--wide replay-card" id="replayRadarCard">
-            <div class="analysis-kicker">${L('Replay radar // unseen paths', 'Radar de replay // caminhos não vistos')}</div>
+            <h3 class="analysis-kicker">${L('Replay radar // unseen paths', 'Radar de replay // caminhos não vistos')}</h3>
             <p class="analysis-copy">${L('The major forks on file, plus how much of the catalog this run touched. Use it to pick the next shift.', 'Os principais forks registrados, e o quanto do catálogo esta run tocou. Use para escolher o próximo turno.')}</p>
             ${forks.length ? `<ul class="replay-forks">${rows}</ul>` : `<div class="analysis-empty">${L('No branch flags found yet. The plot is still warming up.', 'Nenhuma flag de ramificação ainda. A trama está esquentando.')}</div>`}
             <div class="replay-progress">
@@ -2256,7 +2320,7 @@
             ${entry.current ? `<span class="archive-current">${completed ? L('CURRENT', 'ATUAL') : L('CURRENT LEAN', 'TENDÊNCIA ATUAL')}</span>` : ''}
         </li>`;
         return `<article class="analysis-card analysis-card--wide archive-card" id="routeArchiveCard">
-            <div class="analysis-kicker">${L('Ending & route archive', 'Arquivo de finais e rotas')}</div>
+            <h3 class="analysis-kicker">${L('Ending & route archive', 'Arquivo de finais e rotas')}</h3>
             <p class="analysis-copy">${L('The verified outcomes on file. Your current run is flagged; the rest are the other folders worth pulling.', 'Os desfechos verificados. Sua run atual está marcada; o resto são as outras pastas que valem puxar.')}</p>
             <div class="archive-grid">
                 <div>
@@ -2314,7 +2378,8 @@
         currentHrVerdicts = buildHrVerdicts(summary);
         currentVerdictIndex = 0;
         refreshTickerLines();
-        const { alignment, mentor, sweetExit, relationship, visiOutcome, behavior } = summary;
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
 
         const episodeEntries = Object.entries(summary.choices.byEpisode).sort((a, b) => {
             const na = Number(a[0].replace(/\D/g, '')) || 0;
@@ -2324,62 +2389,33 @@
         const maxEpisode = Math.max(1, ...episodeEntries.map(([, count]) => count));
         const episodeHtml = episodeEntries.length
             ? episodeEntries.map(([label, count]) => `<div class="analysis-episode-row"><span>${escapeHtml(label)}</span><span class="analysis-episode-bar"><span style="width:${Math.round((count / maxEpisode) * 100)}%"></span></span><span>${count}</span></div>`).join('')
-            : '<div class="analysis-empty">No narrative dialogue choices loaded in this view.</div>';
-
-        const flagText = key => {
-            const value = numberOrNull(stats[key]);
-            return value == null ? '—' : value === 1 ? 'YES' : 'NO';
-        };
+            : `<div class="analysis-empty">${L('No narrative dialogue choices loaded in this view.', 'Nenhuma escolha narrativa de diálogo carregada nesta visão.')}</div>`;
 
         el.innerHTML = `<div class="analysis-wrap">
-            <div class="analysis-note">Fan-made readout computed from your save flags${summary.choices.narrative ? ' and narrative dialogue choices' : ''}. It describes this run; it is not an official ending predictor. The numbers are real — the attitude is HR’s.</div>
+            <div class="analysis-note">${L('Fan-made readout computed from your save flags and narrative dialogue choices. It describes this run; it is not an official ending predictor.', 'Leitura feita por fã, calculada com base nas flags do save e nas escolhas narrativas. Descreve esta run; não é um previsor oficial de final.')}</div>
             <div class="analysis-grid">
                 ${renderDebriefCard(summary, stats, choices)}
-                ${renderReplayRadarCard(summary, stats, choices)}
-                <article class="analysis-card">
-                    <div class="analysis-kicker">Robert ending</div>
-                    <div class="analysis-headline">${escapeHtml(alignment.label)}</div>
-                    <p class="analysis-copy">${escapeHtml(alignment.description)}</p>
-                    ${renderMeterRow('Hero counter', alignment.hero, HERO_ENDING_THRESHOLD, '20+ Hero points = True Hero ending')}
-                    ${renderMeterRow('Antihero counter', alignment.antihero, ANTIHERO_ENDING_THRESHOLD, '20+ Antihero points = Antihero ending')}
-                    <p class="analysis-copy">${alignment.key === 'unknown' ? 'Hero/Antihero counters not found in this save.' : `Gates: Hero ${HERO_ENDING_THRESHOLD}, Antihero ${ANTIHERO_ENDING_THRESHOLD}. Under 20 on both = Everyman. Hero share: ${alignment.heroShare ?? '—'}%.`}</p>
-                </article>
-                <article class="analysis-card">
-                    <div class="analysis-kicker">Route gates</div>
-                    ${renderMeterRow('Mentor Score', mentor.score, mentor.threshold, '40+ is the game condition for the Hero Visi outcome')}
-                    ${renderMeterRow('Sweet Exit', sweetExit.score, sweetExit.threshold, '5+ is the game condition for the Sweet Exit check')}
-                    ${visiOutcome ? `<div class="analysis-callout"><strong>Resolved Visi outcome:</strong> ${escapeHtml(visiOutcome)}</div>` : ''}
-                </article>
-                <article class="analysis-card">
-                    <div class="analysis-kicker">Romance route flags</div>
-                    <div class="analysis-chips">
-                        <span class="analysis-chip">Chose Invisigal: ${flagText('BV_Chose Invisigal')}</span>
-                        <span class="analysis-chip">Kissed Blazer: ${flagText('BV_104 Kissed Blazer')}</span>
-                        <span class="analysis-chip">Backed Out: ${flagText('BV_BackedOutBlazer')}</span>
-                        <span class="analysis-chip">Leaned In: ${flagText('BV_Leaned In')}</span>
-                    </div>
-                    <p class="analysis-copy">Route details, hearts, and milestones live in the Interpersonal tab.</p>
-                    <button type="button" class="btn-mini" data-jump-tab="interpersonal">♥ Open Interpersonal timeline</button>
-                </article>
-                ${renderBehaviorCard('Impulse under pressure', behavior.impulse, 'hot', 'hot-headed calls')}
-                ${renderBehaviorCard('Team trust', behavior.trust, 'trust', 'positive trust signals')}
-                <article class="analysis-card analysis-card--wide hr-verdict-card">
-                    <div class="analysis-kicker">SDN HR verdict</div>
-                    <blockquote class="hr-verdict-text" id="hrVerdictText">${escapeHtml(currentHrVerdicts[0] ?? '')}</blockquote>
-                    <div class="hr-verdict-actions">
-                        <button type="button" class="btn-mini" id="rerollVerdictBtn">↻ Re-roll HR verdict</button>
-                        <button type="button" class="btn-mini" id="copyDossierBtn">Copy dossier</button>
-                    </div>
-                </article>
                 ${renderPlayerProfileCard(summary, stats, choices)}
-                ${renderRarestCard(choices)}
-                ${renderRouteArchiveCard(summary, stats)}
-                <article class="analysis-card analysis-card--wide">
-                    <div class="analysis-kicker">Narrative dialogue choices by episode</div>
-                    <p class="analysis-copy">${summary.choices.narrative} narrative choice${summary.choices.narrative === 1 ? '' : 's'}${summary.choices.technical ? ` · ${summary.choices.technical} QTE/technical entries hidden by default` : ''}</p>
-                    ${episodeHtml}
-                </article>
-                ${renderRecapCard(stats, choices)}
+                <details class="profile-extras" id="profileExtras">
+                    <summary class="profile-extras-summary">
+                        <span>
+                            <span class="analysis-kicker">${L('Replay & extras', 'Replay e extras')}</span>
+                            <strong>${L('Replay radar, rarities, route archive, choices by episode and 8-scene recap', 'Radar de replay, raridades, arquivo de rotas, escolhas por episódio e resumo em 8 cenas')}</strong>
+                        </span>
+                        <span class="recap-toggle profile-extras-toggle" aria-hidden="true"></span>
+                    </summary>
+                    <div class="analysis-grid profile-extras-grid">
+                        ${renderReplayRadarCard(summary, stats, choices)}
+                        ${renderRarestCard(choices)}
+                        ${renderRouteArchiveCard(summary, stats)}
+                        <article class="analysis-card analysis-card--wide">
+                            <h3 class="analysis-kicker">${L('Narrative dialogue choices by episode', 'Escolhas narrativas de diálogo por episódio')}</h3>
+                            <p class="analysis-copy">${L(`${summary.choices.narrative} narrative choice${summary.choices.narrative === 1 ? '' : 's'}${summary.choices.technical ? ` · ${summary.choices.technical} QTE/technical entries hidden by default` : ''}`, `${summary.choices.narrative} escolhas narrativas${summary.choices.technical ? ` · ${summary.choices.technical} entradas QTE/técnicas ocultas por padrão` : ''}`)}</p>
+                            ${episodeHtml}
+                        </article>
+                        ${renderRecapCard(stats, choices)}
+                    </div>
+                </details>
             </div>
         </div>`;
     }
@@ -2388,13 +2424,17 @@
         const container = document.getElementById('tab-trophy-case');
         if (!container || !currentTrophyData) return;
         const { items, counts } = currentTrophyData;
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
         const filterButton = (value, label, count) =>
             `<button type="button" class="trophy-filter${trophyFilter === value ? ' active' : ''}" data-trophy-filter="${value}" aria-pressed="${trophyFilter === value}">${label} <span>${count}</span></button>`;
-        const statusLabels = { earned: 'EARNED', locked: 'LOCKED', unknown: 'NOT IN SAVE' };
+        const statusLabels = {
+            earned: L('EARNED', 'GANHO'),
+            locked: L('LOCKED', 'BLOQUEADO'),
+            unknown: L('NOT IN SAVE', 'FORA DO SAVE'),
+        };
         const statusSymbols = { earned: '★', locked: '×', unknown: '?' };
-        const filtered = trophyFilter === 'all' ? items : items.filter(item => item.status === trophyFilter);
-        const cards = filtered.length
-            ? filtered.map(item => `<article class="trophy-card trophy-card--${item.status}" data-trophy-id="${escapeHtml(item.id)}">
+        const card = item => `<article class="trophy-card trophy-card--${item.status}" data-trophy-id="${escapeHtml(item.id)}">
                 <div class="trophy-medal" aria-hidden="true">${statusSymbols[item.status] ?? '?'}</div>
                 <div class="trophy-card-body">
                     <div class="trophy-meta">
@@ -2405,29 +2445,42 @@
                     <div class="trophy-requirement">${escapeHtml(item.requirement)}</div>
                     <p class="trophy-evidence">${escapeHtml(item.reason)}</p>
                 </div>
-            </article>`).join('')
-            : '<div class="analysis-empty">No trophies in this filter.</div>';
-
+            </article>`;
+        const unknownItems = items.filter(item => item.status === 'unknown');
+        const knownItems = items.filter(item => item.status !== 'unknown');
+        const filtered = trophyFilter === 'unknown'
+            ? unknownItems
+            : trophyFilter === 'earned' || trophyFilter === 'locked'
+                ? knownItems.filter(item => item.status === trophyFilter)
+                : knownItems;
+        const cards = filtered.length
+            ? filtered.map(card).join('')
+            : `<div class="analysis-empty">${L('No trophies in this filter.', 'Nenhum troféu neste filtro.')}</div>`;
+        const unknownDetails = (trophyFilter === 'known') && unknownItems.length
+            ? `<details class="trophy-unknown-details"><summary>${escapeHtml(L(`Not in save (${counts.unknown})`, `Fora do save (${counts.unknown})`))}</summary><div class="trophy-grid">${unknownItems.map(card).join('')}</div></details>`
+            : '';
+        const knownCount = counts.earned + counts.locked;
         container.innerHTML = `<div class="trophy-header">
                 <div class="trophy-header-copy">
-                    <div class="analysis-kicker">SDN Trophy Case // Achievement Audit</div>
-                    <h3 class="trophy-title">What the save can prove</h3>
-                    <p class="analysis-copy">Official Dispatch trophies checked locally against save fields. This is not a Steam or PSN sync; events the save does not record stay marked as not in save.</p>
+                    <div class="analysis-kicker">${L('SDN Trophy Case // Achievement Audit', 'Vitrine de Troféus SDN // Auditoria de Conquistas')}</div>
+                    <h3 class="trophy-title">${L('What the save can prove', 'O que o save consegue provar')}</h3>
+                    <p class="analysis-copy">${L('Official Dispatch trophies checked locally against save fields. Not a Steam or PSN sync; events the save does not record stay outside the save.', 'Troféus oficiais de Dispatch conferidos localmente contra campos do save. Não é sincronização com Steam ou PSN; eventos que o save não registra ficam fora do save.')}</p>
                 </div>
                 <div class="trophy-summary" aria-label="Trophy summary">
-                    <div class="trophy-count trophy-count--earned"><strong>${counts.earned}</strong><span>Earned</span></div>
-                    <div class="trophy-count trophy-count--locked"><strong>${counts.locked}</strong><span>Locked</span></div>
-                    <div class="trophy-count trophy-count--unknown"><strong>${counts.unknown}</strong><span>Not in save</span></div>
+                    <div class="trophy-count trophy-count--earned"><strong>${counts.earned}</strong><span>${L('Earned', 'Ganhos')}</span></div>
+                    <div class="trophy-count trophy-count--locked"><strong>${counts.locked}</strong><span>${L('Locked', 'Bloqueados')}</span></div>
+                    <div class="trophy-count trophy-count--unknown"><strong>${counts.unknown}</strong><span>${L('Not in save', 'Fora do save')}</span></div>
                 </div>
             </div>
             <div class="trophy-filters" id="trophyFilters" role="group" aria-label="Filter trophies">
-                ${filterButton('all', 'All', counts.total)}
-                ${filterButton('earned', 'Earned', counts.earned)}
-                ${filterButton('locked', 'Locked', counts.locked)}
-                ${filterButton('unknown', 'Not in save', counts.unknown)}
+                ${filterButton('known', L('Known', 'Confirmados'), knownCount)}
+                ${filterButton('earned', L('Earned', 'Ganhos'), counts.earned)}
+                ${filterButton('locked', L('Locked', 'Bloqueados'), counts.locked)}
+                ${filterButton('unknown', L('Not in save', 'Fora do save'), counts.unknown)}
             </div>
             <div class="trophy-grid" id="trophyGrid">${cards}</div>
-            <div class="trophy-footnote">Platinum requires all 35 other achievements. Community-choice trophies and timed gameplay events depend on live game state, so the save alone cannot confirm them.</div>`;
+            ${unknownDetails}
+            <div class="trophy-footnote">${L('Platinum requires all 35 other achievements. Community-choice and timed gameplay trophies depend on live game state, so the save alone cannot confirm them.', 'O platina exige as outras 35 conquistas. Troféus de escolha comunitária e eventos com tempo dependem do estado ao vivo do jogo, então o save sozinho não confirma.')}</div>`;
     }
 
     function renderTrophies(stats, choices, gameplay) {
@@ -2446,6 +2499,7 @@
         if (choiceSearch) choiceSearch.value = '';
         if (showQte) showQte.checked = false;
         if (plannerMode) plannerMode.checked = false;
+        syncChoiceModeButtons();
         if (spoilerGuard) spoilerGuard.value = 'all';
         spoilerGuardEpisode = 'all';
         variablesTable.innerHTML = '';
@@ -2470,7 +2524,7 @@
         allChoices = [];
         allGameplay = null;
         currentTrophyData = null;
-        trophyFilter = 'all';
+        trophyFilter = 'known';
         selectedChoiceEpisode = 'all';
         currentHrVerdicts = [];
         currentVerdictIndex = 0;
@@ -2546,7 +2600,7 @@
         allStats = stats;
         allChoices = choices;
         allGameplay = null;
-        trophyFilter = 'all';
+        trophyFilter = 'known';
         fileNameEl.textContent = 'permalink';
         fileSizeEl.textContent = '—';
         uploadZone.classList.add('d-none');
@@ -2963,7 +3017,8 @@
             permalink: 'Permalink',
             copyLink: 'Copy link',
             link: '&#x1F517; Link',
-            export: '&#x2913; Export',
+            export: '&#x2913; Export &#x25BE;',
+            exportJson: '&#x2913; JSON',
             md: '&#x2913; MD',
             png: '&#x1F5BC; PNG',
             print: '&#x2399; Print',
@@ -2972,7 +3027,10 @@
             dept: 'SDN Records Department : Personnel Division',
             paperTitle: 'PERSONNEL FILE',
             labels: ['Mentor Score', 'Hero / Antihero', 'Sweet Exit', 'Terminations', 'New Hires', 'Interoffice Relationships'],
-            tabs: { 'career-milestones': 'Career Milestones', interpersonal: 'Interpersonal', 'profile-analysis': 'Profile Analysis', 'trophy-case': 'Trophy Case', 'dialogue-choices': 'Dialogue Choices', 'official-use-only': 'Official Use Only' },
+            tabs: { 'career-milestones': 'Career Milestones', interpersonal: 'Interpersonal', 'profile-analysis': 'Profile Analysis', 'trophy-case': 'Trophy Case', 'dialogue-choices': 'Dialogue Choices', 'official-use-only': 'Raw Stats' },
+            modeMine: 'My choices',
+            modePlanner: 'Full catalog',
+            advancedOptions: 'Advanced options',
             searchChoices: 'Search choice, speaker, or context...',
             allSpeakers: 'All speakers',
             sortSave: 'Save order',
@@ -2994,6 +3052,7 @@
             statsFoot: 'Click any row to copy the raw stat. HR will deny everything.',
             footer: 'This is a fan-made utility. I am in no way affiliated with AdHoc Studios.',
             langButton: 'PT-BR',
+            skipLink: 'Skip to save upload',
         },
         'pt-BR': {
             title: 'Visualizador de Save e Escolhas de Dispatch — SDN Records Department',
@@ -3009,7 +3068,8 @@
             permalink: 'Link permanente',
             copyLink: 'Copiar link',
             link: '&#x1F517; Link',
-            export: '&#x2913; Exportar',
+            export: '&#x2913; Exportar &#x25BE;',
+            exportJson: '&#x2913; JSON',
             md: '&#x2913; MD',
             png: '&#x1F5BC; PNG',
             print: '&#x2399; Imprimir',
@@ -3018,7 +3078,10 @@
             dept: 'Departamento de Registros SDN : Divisão de Pessoal',
             paperTitle: 'FICHA DE PESSOAL',
             labels: ['Nota de Mentor', 'Herói / Anti-herói', 'Sweet Exit', 'Desligamentos', 'Novas Contratações', 'Relacionamentos Internos'],
-            tabs: { 'career-milestones': 'Carreira', interpersonal: 'Interpessoal', 'profile-analysis': 'Perfil', 'trophy-case': 'Troféus', 'dialogue-choices': 'Escolhas', 'official-use-only': 'Estatísticas' },
+            tabs: { 'career-milestones': 'Carreira', interpersonal: 'Interpessoal', 'profile-analysis': 'Perfil', 'trophy-case': 'Troféus', 'dialogue-choices': 'Escolhas', 'official-use-only': 'Dados brutos' },
+            modeMine: 'Minhas escolhas',
+            modePlanner: 'Catálogo completo',
+            advancedOptions: 'Opções avançadas',
             searchChoices: 'Buscar escolha, falante ou contexto...',
             allSpeakers: 'Todos os falantes',
             sortSave: 'Ordem do save',
@@ -3040,6 +3103,7 @@
             statsFoot: 'Clique em qualquer linha para copiar o stat bruto. O RH vai negar tudo.',
             footer: 'Ferramenta feita por fã. Sem qualquer vínculo com a AdHoc Studios.',
             langButton: 'EN',
+            skipLink: 'Pular para o carregamento do save',
         },
     };
 
@@ -3144,6 +3208,7 @@
             const textNode = [...label.childNodes].reverse().find(node => node.nodeType === Node.TEXT_NODE);
             if (textNode) textNode.nodeValue = ` ${value}`;
         };
+        setText('#skipLink', strings.skipLink);
         setText('#dispatchSubtitle', strings.subtitle);
         setText('.dispatch-eyebrow', strings.eyebrow);
         setText('.dispatch-tagline', strings.tagline);
@@ -3159,7 +3224,8 @@
         renderSaveFinder();
         setText('#copyPermalinkBtn', strings.copyLink);
         setHtml('#linkBtn', strings.link);
-        setHtml('#exportBtn', strings.export);
+        setHtml('#exportMenuBtn', strings.export);
+        setHtml('#exportBtn', strings.exportJson);
         setHtml('#exportMdBtn', strings.md);
         setHtml('#exportPngBtn', strings.png);
         setHtml('#printBtn', strings.print);
@@ -3186,7 +3252,10 @@
         setToggleLabel('onlyContext', strings.toggleLine);
         setToggleLabel('onlySpecificImage', strings.toggleStills);
         setToggleLabel('showQte', strings.toggleQte);
-        setToggleLabel('plannerMode', strings.togglePlanner);
+        document.querySelectorAll('[data-choice-mode]').forEach(btn => {
+            btn.textContent = btn.dataset.choiceMode === 'planner' ? strings.modePlanner : strings.modeMine;
+        });
+        setText('#choiceAdvanced > summary', strings.advancedOptions);
         const spoilerLabel = spoilerGuard?.closest('label');
         if (spoilerLabel) {
             const firstText = [...spoilerLabel.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
@@ -3205,7 +3274,7 @@
         const sortValueBtn = document.querySelector('.stats-sort-btn[data-sort="value"]');
         if (sortValueBtn) sortValueBtn.innerHTML = `${escapeHtml(strings.sortStatValue)} <span id="sortValueIcon"></span>`;
         setText('.stats-footnote', strings.statsFoot);
-        setText('.page-footer > span', strings.footer);
+        setText('.footer-meta > span', strings.footer);
         refreshTickerLines();
         if (uiLanguage === 'pt-BR') {
             if (Object.keys(allStats).length) {
@@ -3495,30 +3564,26 @@
         permalinkPopup.classList.toggle('is-open');
     });
 
-    exportBtn?.addEventListener('click', (e) => {
+    function closeExportMenu() {
+        exportMenu?.classList.remove('is-open');
+        exportMenuBtn?.setAttribute('aria-expanded', 'false');
+    }
+
+    exportMenuBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
-        downloadExport();
+        const open = !exportMenu?.classList.contains('is-open');
+        exportMenu?.classList.toggle('is-open', open);
+        exportMenuBtn.setAttribute('aria-expanded', String(open));
+        permalinkPopup.classList.remove('is-open');
     });
 
-    exportMdBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        downloadMarkdown();
-    });
+    exportMenu?.addEventListener('click', (e) => e.stopPropagation());
 
-    exportPngBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        downloadProfileCardPng();
-    });
-
-    printBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        window.print();
-    });
-
-    compareBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        compareInput?.click();
-    });
+    exportBtn?.addEventListener('click', () => { downloadExport(); closeExportMenu(); });
+    exportMdBtn?.addEventListener('click', () => { downloadMarkdown(); closeExportMenu(); });
+    exportPngBtn?.addEventListener('click', () => { downloadProfileCardPng(); closeExportMenu(); });
+    printBtn?.addEventListener('click', () => { window.print(); closeExportMenu(); });
+    compareBtn?.addEventListener('click', () => { compareInput?.click(); closeExportMenu(); });
 
     compareInput?.addEventListener('change', (e) => {
         const file = e.target.files[0];
@@ -3535,6 +3600,7 @@
 
     document.addEventListener('click', () => {
         permalinkPopup.classList.remove('is-open');
+        closeExportMenu();
     });
 
     const tabs = [...document.querySelectorAll('.paper-tab')];
