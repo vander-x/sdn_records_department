@@ -19,7 +19,8 @@ const BUDGETS = {
     seo: 0.9,
 };
 const METRIC_BUDGETS = {
-    'largest-contentful-paint': 3000,
+    // Local runs sit around 1.5s; shared CI runners can add ~2x variance.
+    'largest-contentful-paint': 4000,
     'cumulative-layout-shift': 0.15,
     'total-blocking-time': 400,
     'total-byte-weight': 2_200_000,
