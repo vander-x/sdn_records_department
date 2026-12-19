@@ -196,6 +196,8 @@ try {
         await sleep(100);
         const plannerCards = document.querySelectorAll('#choicesList .planner-card').length;
         const pickedCards = document.querySelectorAll('#choicesList .planner-card--picked').length;
+        const nextStepGroups = document.querySelectorAll('#plannerNextStep .planner-next-group').length;
+        const nextStepButtons = document.querySelectorAll('#plannerNextStep [data-planner-episode]').length;
         const guard = document.getElementById('spoilerGuard');
         guard.value = '2';
         guard.dispatchEvent(new Event('change', { bubbles: true }));
@@ -227,6 +229,8 @@ try {
             defaultChoices,
             plannerCards,
             pickedCards,
+            nextStepGroups,
+            nextStepButtons,
             guardedTitles,
             png: window.__png,
             lang: document.documentElement.lang,
@@ -259,6 +263,7 @@ try {
     if (!state.persona || state.persona.includes('?')) throw new Error(`Bad persona code: ${state.persona}`);
     if (state.defaultChoices < 1) throw new Error('No dialogue choices rendered');
     if (state.plannerCards < 400 || state.pickedCards < 1) throw new Error(`Planner incomplete: ${state.plannerCards}/${state.pickedCards}`);
+    if (!state.nextStepGroups || !state.nextStepButtons) throw new Error(`Planner next step missing: ${state.nextStepGroups}/${state.nextStepButtons}`);
     if (!state.guardedTitles.every(title => /^(Episode|Episódio) (1|2)\b/.test(title))) throw new Error(`Spoiler guard leaked: ${state.guardedTitles.join(', ')}`);
     if (state.png.clicked !== 'dispatch-profile-card.png' || state.png.size < 1000) throw new Error(`PNG export failed: ${JSON.stringify(state.png)}`);
     if (state.lang !== 'pt-BR' || state.ptTab !== 'Troféus') throw new Error('PT-BR toggle failed');

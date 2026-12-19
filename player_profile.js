@@ -20,8 +20,25 @@ const ARCHETYPES = {
     ENTP: ['The Debater', 'Will argue with both sides of a dialogue wheel.'],
 };
 
-const TRUST_CHECK_TOTAL = 5;
-const IMPULSE_CHECK_TOTAL = 5;
+export const PROFILE_CHECK_GROUPS = {
+    impulse: [
+        { key: 'BV_Dropped Him', isDone: v => v === 1, label: 'Let the goon drop', against: 'Pulled the goon back up' },
+        { key: 'BV_Attack Reporter', isDone: v => v === 1, label: 'Assaulted Charles Kingsley', against: 'Handled the press conference with grace' },
+        { key: 'BV_Threw Water', isDone: v => v === 0, label: 'Set Flambae on fire', against: 'Extinguished Flambae' },
+        { key: 'BV_Glassed him', isDone: v => v === 1, label: 'Glassed the bar keep', against: 'Kept your cool at the bar' },
+        { key: 'BV_Robert Killed Shroud', isDone: v => v === 1, label: 'Killed Shroud', against: 'Did not kill Shroud' },
+    ],
+    trust: [
+        { key: 'BV_Told Team Robert', isDone: v => v === 0, label: 'Revealed identity to Z-Team', against: 'Kept identity secret' },
+        { key: 'BV_Untie Invisigal', isDone: v => v === 1, label: 'Trusted Invisigal', against: "Didn't trust Invisigal" },
+        { key: 'BV_Save ZTeamer', isDone: v => v === 1, label: 'Welcomed the Z-Teamer back', against: 'Left the Z-Teamer to authorities' },
+        { key: 'BV_Blamed Visi', isDone: v => v === 0, label: 'Covered for Visi', against: 'Reported Invisigal' },
+        { key: 'BV_102 Fist Bump Royd', isDone: v => v === 1, label: 'Fist-bumped Royd', against: 'Left Royd hanging' },
+    ],
+};
+
+const TRUST_CHECK_TOTAL = PROFILE_CHECK_GROUPS.trust.length;
+const IMPULSE_CHECK_TOTAL = PROFILE_CHECK_GROUPS.impulse.length;
 const MIN_RATED_PICKS = 3;
 const MIN_BEHAVIOR_CHECKS = 3;
 
