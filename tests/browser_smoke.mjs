@@ -277,8 +277,38 @@ try {
     if (backState.lang !== 'en' || backState.tab !== 'Trophy Case' || backState.profileLabel !== 'Run debrief // final performance review' || backState.activeCode !== 'EN') {
         throw new Error(`EN restore failed: ${JSON.stringify(backState)}`);
     }
+    const menuState = JSON.parse(await evalJs(`(async () => {
+        const btn = document.getElementById('exportMenuBtn');
+        btn.click();
+        await new Promise(r => setTimeout(r, 30));
+        const opened = document.getElementById('exportMenu').classList.contains('is-open');
+        btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        await new Promise(r => setTimeout(r, 30));
+        const focusedItem = document.activeElement?.classList.contains('export-menu-item');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await new Promise(r => setTimeout(r, 30));
+        return JSON.stringify({
+            opened,
+            focusedItem,
+            closed: !document.getElementById('exportMenu').classList.contains('is-open'),
+            focusReturned: document.activeElement === btn,
+        });
+    })()`));
+    if (!menuState.opened || !menuState.closed || !menuState.focusedItem || !menuState.focusReturned) {
+        throw new Error(`Export menu keyboard failed: ${JSON.stringify(menuState)}`);
+    }
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await sleep(150);
+    const mobile = JSON.parse(await evalJs(`JSON.stringify({
+        innerWidth: window.innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        smallTabs: [...document.querySelectorAll('.paper-tab')].filter(tab => tab.getBoundingClientRect().height < 40).length,
+    })`));
+    await send('Emulation.clearDeviceMetricsOverride');
+    if (mobile.scrollWidth > mobile.innerWidth + 1) throw new Error(`Mobile horizontal overflow: ${mobile.scrollWidth} > ${mobile.innerWidth}`);
+    if (mobile.smallTabs > 0) throw new Error(`Mobile tabs below touch target: ${JSON.stringify(mobile)}`);
     if (exceptions.length) throw new Error(`Page exceptions: ${exceptions.join('; ')}`);
-    console.log(`ok: browser smoke passed (persona ${state.persona}, ${state.defaultChoices} choices, ${state.plannerCards} planner options, PNG ${state.png.size} bytes, flags selector ok)`);
+    console.log(`ok: browser smoke passed (persona ${state.persona}, ${state.defaultChoices} choices, ${state.plannerCards} planner options, PNG ${state.png.size} bytes, export menu keyboard, mobile 390px no overflow)`);
 } finally {
     try { ws?.close(); } catch {}
     chrome.kill('SIGTERM');

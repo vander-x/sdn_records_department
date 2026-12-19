@@ -36,6 +36,9 @@
     const fileSizeEl     = document.getElementById('fileSize');
     const errorDisplay   = document.getElementById('errorDisplay');
     const errorMessage   = document.getElementById('errorMessage');
+    const retryUploadBtn = document.getElementById('retryUploadBtn');
+    const paperTitle     = document.getElementById('paperTitle');
+    const srStatus       = document.getElementById('srStatus');
     const varCount       = document.getElementById('varCount');
     const variablesTable = document.getElementById('variablesTable');
     const searchInput    = document.getElementById('searchInput');
@@ -50,6 +53,7 @@
     const saveFinderTitle = document.getElementById('saveFinderTitle');
     const saveFinderDetected = document.getElementById('saveFinderDetected');
     const saveFinderPrivacy = document.getElementById('saveFinderPrivacy');
+    const saveFinderKicker = document.getElementById('saveFinderKicker');
     const exportMenuBtn  = document.getElementById('exportMenuBtn');
     const exportMenu     = document.getElementById('exportMenu');
     const exportMenuWrap = document.getElementById('exportMenuWrap');
@@ -249,13 +253,26 @@
         renderProfile({});
     }
 
+    function announceStatus(message) {
+        if (!srStatus) return;
+        srStatus.textContent = '';
+        setTimeout(() => { srStatus.textContent = message; }, 30);
+    }
+
+    function localizeMessage(message) {
+        return uiLanguage === 'pt-BR' ? translateCoreText(message) : message;
+    }
+
     function showFatalError(message) {
         clearResultViews();
         uploadZone.classList.add('d-none');
         saveFinder?.classList.add('d-none');
         fileInfoSection.classList.remove('d-none');
         errorDisplay.classList.remove('d-none');
-        errorMessage.textContent = message;
+        const localized = localizeMessage(message);
+        errorMessage.textContent = localized;
+        announceStatus(localized);
+        errorDisplay.focus({ preventScroll: true });
     }
 
     async function parseSaveFile(file) {
@@ -301,6 +318,8 @@
         }
 
         blinkLED(450);
+        uploadZone.setAttribute('aria-busy', 'true');
+        fileInfoSection.setAttribute('aria-busy', 'true');
 
         try {
             const { stats, choices, gameplay } = await parseSaveFile(file);
@@ -322,8 +341,16 @@
             renderChoices(choices);
             renderProfileAnalysis(stats, choices);
             renderTrophies(stats, choices, gameplay);
+            const loadedMsg = uiLanguage === 'pt-BR'
+                ? `Save carregado: ${file.name}.`
+                : `Save loaded: ${file.name}.`;
+            announceStatus(loadedMsg);
+            paperTitle?.focus({ preventScroll: true });
         } catch (err) {
             showFatalError(err?.message || String(err));
+        } finally {
+            uploadZone.removeAttribute('aria-busy');
+            fileInfoSection.removeAttribute('aria-busy');
         }
     }
 
@@ -685,13 +712,19 @@
 
     function renderStatsFilterChips() {
         if (!statsFilterRow) return;
+        const pt = uiLanguage === 'pt-BR';
+        const labels = pt
+            ? { all: 'Todos', flags: 'Flags', numbers: 'Números', positive: 'Não-zero' }
+            : { all: 'All', flags: 'Flags', numbers: 'Numbers', positive: 'Non-zero' };
         statsFilterRow.innerHTML = STAT_FILTERS.map(filter => {
             const active = statsTypeFilter === filter.id;
-            return `<button type="button" class="choice-episode-btn${active ? ' active' : ''}" data-stat-filter="${filter.id}" aria-pressed="${active}">${filter.label}</button>`;
+            return `<button type="button" class="choice-episode-btn${active ? ' active' : ''}" data-stat-filter="${filter.id}" aria-pressed="${active}">${escapeHtml(labels[filter.id] ?? filter.label)}</button>`;
         }).join('');
     }
 
     function renderStats() {
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
         const lower = statsQueryFilter.trim().toLowerCase();
         const entries = Object.entries(allStats).filter(([name, value]) => {
             if (lower && !name.toLowerCase().includes(lower) && !sanitizeName(name).toLowerCase().includes(lower)) return false;
@@ -712,18 +745,27 @@
         varCount.textContent = entries.length;
         if (sortNameIcon) sortNameIcon.textContent = statsSortKey === 'name' ? (statsSortDir === 1 ? '↑' : '↓') : '';
         if (sortValueIcon) sortValueIcon.textContent = statsSortKey === 'value' ? (statsSortDir === 1 ? '↑' : '↓') : '';
+        const setAriaSort = (key) => {
+            const th = document.querySelector(`.stats-sort-btn[data-sort="${key}"]`)?.closest('th');
+            if (!th) return;
+            th.setAttribute('aria-sort', statsSortKey === key ? (statsSortDir === 1 ? 'ascending' : 'descending') : 'none');
+        };
+        setAriaSort('name');
+        setAriaSort('value');
 
         if (!entries.length) {
-            variablesTable.innerHTML = '<tr><td colspan="2" class="stats-empty">No records match. Try a less creative filter.</td></tr>';
+            variablesTable.innerHTML = `<tr><td colspan="3" class="stats-empty">${L('No records match. Try a less creative filter.', 'Nenhum registro corresponde. Tente um filtro menos criativo.')}</td></tr>`;
             return;
         }
 
         variablesTable.innerHTML = entries
             .map(([name, value]) => {
                 const isFlag = name.startsWith('BV_');
-                return `<tr class="stat-row" tabindex="0" role="button" title="Click to copy ${escapeHtml(name)}" data-stat="${escapeHtml(name)}" data-value="${escapeHtml(String(value))}">
-                    <td><span class="stat-type-badge ${isFlag ? 'is-flag' : 'is-num'}">${isFlag ? 'FLAG' : 'NUM'}</span>${escapeHtml(sanitizeName(name))}</td>
+                const pretty = sanitizeName(name);
+                return `<tr class="stat-row" data-stat="${escapeHtml(name)}" data-value="${escapeHtml(String(value))}">
+                    <td><span class="stat-type-badge ${isFlag ? 'is-flag' : 'is-num'}">${isFlag ? 'FLAG' : L('NUM', 'NÚM')}</span>${escapeHtml(pretty)}</td>
                     <td>${escapeHtml(String(value))}</td>
+                    <td class="stat-copy-cell"><button type="button" class="stat-copy-btn" aria-label="${escapeHtml(L(`Copy ${pretty}`, `Copiar ${pretty}`))}" title="${escapeHtml(L('Copy', 'Copiar'))}">⧉</button></td>
                 </tr>`;
             })
             .join('');
@@ -782,13 +824,6 @@
     variablesTable?.addEventListener('click', (e) => {
         const row = e.target.closest('.stat-row');
         if (row) copyStatRow(row);
-    });
-
-    variablesTable?.addEventListener('keydown', (e) => {
-        if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('stat-row')) {
-            e.preventDefault();
-            copyStatRow(e.target);
-        }
     });
 
     function resolveJourneyItems(stats) {
@@ -881,7 +916,7 @@
         const imgSrc = file ? `assets/img/choices/${escapeHtml(file)}` : '';
         const img = file ? `<img class="journey-item-img" src="${imgSrc}" alt="" loading="lazy" decoding="async">` : '';
         const attrs = imgSrc
-            ? ` data-image="${imgSrc}" data-title="${escapeHtml(item.title)}" data-episode="${escapeHtml(episode)}" tabindex="0" role="button" aria-label="Enlarge evidence: ${escapeHtml(item.title)}"`
+            ? ` data-image="${imgSrc}" data-title="${escapeHtml(item.title)}" data-episode="${escapeHtml(episode)}" tabindex="0" role="button" aria-label="${uiLanguage === 'pt-BR' ? 'Ampliar evidência' : 'Enlarge evidence'}: ${escapeHtml(item.title)}"`
             : '';
         return `<li class="journey-item${imgSrc ? ' journey-item--clickable' : ''}"${attrs}>${img}<span class="journey-item-text">${escapeHtml(item.title)}</span></li>`;
     }
@@ -902,6 +937,8 @@
     function renderCareerTab() {
         const el = document.getElementById('tab-career-milestones');
         if (!el) return;
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
         const allItems = currentJourneyItems;
         const items = allItems.filter(item => item.category === 'career');
         const careerCount = items.length;
@@ -912,12 +949,12 @@
         let html = '<div class="journey-wrap">';
         html += `<div class="journey-toolbar">
             <div class="journey-summary">
-                <span class="journey-summary-pill">${careerCount} career</span>
-                ${romanticCount ? `<button type="button" class="journey-summary-pill journey-summary-link" data-jump-tab="interpersonal">♥ ${romanticCount} romantic → Interpersonal</button>` : ''}
-                <span class="journey-summary-quip">${items.length ? 'Records pulled. HR has opinions.' : 'No career milestones found. The archive is oddly tidy.'}</span>
+                <span class="journey-summary-pill">${escapeHtml(L(`${careerCount} career`, `${careerCount} carreira`))}</span>
+                ${romanticCount ? `<button type="button" class="journey-summary-pill journey-summary-link" data-jump-tab="interpersonal">${escapeHtml(L(`♥ ${romanticCount} romantic → Interpersonal`, `♥ ${romanticCount} românticos → Interpessoal`))}</button>` : ''}
+                <span class="journey-summary-quip">${escapeHtml(items.length ? L('Records pulled. HR has opinions.', 'Registros puxados. O RH tem opiniões.') : L('No career milestones found. The archive is oddly tidy.', 'Nenhum marco de carreira encontrado. O arquivo está estranhamente organizado.'))}</span>
             </div>
-            <div class="journey-filter-row" role="group" aria-label="Filter milestones by episode">
-                <button type="button" class="choice-episode-btn${milestoneEpisodeFilter === 'all' ? ' active' : ''}" data-milestone-episode="all" aria-pressed="${milestoneEpisodeFilter === 'all'}">All</button>
+            <div class="journey-filter-row" role="group" aria-label="${escapeHtml(L('Filter milestones by episode', 'Filtrar marcos por episódio'))}">
+                <button type="button" class="choice-episode-btn${milestoneEpisodeFilter === 'all' ? ' active' : ''}" data-milestone-episode="all" aria-pressed="${milestoneEpisodeFilter === 'all'}">${escapeHtml(L('All', 'Todos'))}</button>
                 ${episodes.map(episode => {
                     const active = milestoneEpisodeFilter === episode;
                     return `<button type="button" class="choice-episode-btn${active ? ' active' : ''}" data-milestone-episode="${escapeHtml(episode)}" aria-pressed="${active}">EP ${episodeNumber(episode)}</button>`;
@@ -926,19 +963,20 @@
         </div>`;
 
         if (!items.length) {
-            return void (el.innerHTML = html + '<div class="journey-empty">No career records on file. Someone filed them under “later.”</div></div>');
+            return void (el.innerHTML = html + `<div class="journey-empty">${escapeHtml(L('No career records on file. Someone filed them under “later.”', 'Nenhum registro de carreira no arquivo. Alguém arquivou tudo em “depois”.'))}</div></div>`);
         }
 
         const filtered = items.filter(item => milestoneEpisodeFilter === 'all' || item.episode === milestoneEpisodeFilter);
         if (!filtered.length) {
-            return void (el.innerHTML = html + '<div class="journey-empty">Nothing for that filter. The archivist is stalling.</div></div>');
+            return void (el.innerHTML = html + `<div class="journey-empty">${escapeHtml(L('Nothing for that filter. The archivist is stalling.', 'Nada para esse filtro. O arquivista está enrolando.'))}</div></div>`);
         }
 
         for (const episode of episodes) {
             const episodeItems = filtered.filter(item => item.episode === episode);
             if (!episodeItems.length) continue;
             const collapsed = milestoneCollapsedEpisodes.has(episode);
-            const quip = EPISODE_QUIPS[episode] ?? '';
+            const quipRaw = EPISODE_QUIPS[episode] ?? '';
+            const quip = pt ? translateCoreText(quipRaw) : quipRaw;
             html += `<div class="journey-episode-block">
                 <button type="button" class="journey-episode-toggle" data-toggle-episode="${escapeHtml(episode)}" aria-expanded="${!collapsed}">
                     <span class="journey-episode-title">${escapeHtml(episode)} <span class="journey-episode-count">(${episodeItems.length})</span></span>
@@ -956,13 +994,15 @@
     function renderInterpersonalTab() {
         const el = document.getElementById('tab-interpersonal');
         if (!el) return;
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
         const route = romanceRouteDetails(allStats);
         const status = route.status;
         const quips = {
-            'Blonde Blazer (Mandy)': 'Current route: Mandy. Dinner, cape jokes, and a questionable amount of eye contact.',
-            'Invisigal (Courtney)': 'Current route: Invisigal (Courtney). The proximity log has its own tab now.',
-            'Under HR Review': 'Both routes active. HR has opened a second folder and a quiet room.',
-            'None': 'No route detected. HR suggests interests outside the building.',
+            'Blonde Blazer (Mandy)': L('Current route: Mandy. Dinner, cape jokes, and a questionable amount of eye contact.', 'Rota atual: Mandy. Jantar, piadas de capa e uma quantidade questionável de contato visual.'),
+            'Invisigal (Courtney)': L('Current route: Invisigal (Courtney). The proximity log has its own tab now.', 'Rota atual: Invisigal (Courtney). O registro de proximidade tem aba própria agora.'),
+            'Under HR Review': L('Both routes active. HR has opened a second folder and a quiet room.', 'As duas rotas ativas. O RH abriu uma segunda pasta e uma sala silenciosa.'),
+            'None': L('No route detected. HR suggests interests outside the building.', 'Nenhuma rota detectada. O RH sugere interesses fora do prédio.'),
         };
         const portraitWrap = (src, alt, active) => `<span class="romance-portrait-wrap"><img class="romance-portrait${active ? '' : ' romance-portrait--muted'}" src="${src}" alt="${alt}"><span class="romance-heart${active ? '' : ' romance-heart--muted'}" aria-hidden="true">${active ? '💖' : '♡'}</span></span>`;
         let portraits = '';
@@ -974,36 +1014,34 @@
         }
         if (!portraits) portraits = portraitWrap('assets/img/rob.webp', 'Robert', false);
 
-        let html = '<div class="journey-wrap">';
+        const hintText = L('Click an exhibit to enlarge the evidence. HR calls it “dating”; we call it “documentation.”', 'Clique em um item para ampliar a evidência. O RH chama de “namoro”; nós chamamos de “documentação”.');
+        let html = `<div class="journey-wrap" title="${escapeHtml(hintText)}">`;
         html += `<div class="romance-banner">
             <div class="romance-portraits">${portraits}</div>
             <div class="romance-banner-copy">
-                <h3 class="analysis-kicker">Active romance route</h3>
-                <div class="romance-status">${escapeHtml(status ?? 'Unknown')}</div>
-                <p class="romance-quip">${escapeHtml(status ? (quips[status] ?? 'HR is taking notes.') : 'No romance flags in this save. Either you’re mysterious or the file is shy.')}</p>
+                <h3 class="analysis-kicker">${escapeHtml(L('Active romance route', 'Rota romântica ativa'))}</h3>
+                <div class="romance-status">${escapeHtml(status ?? L('Unknown', 'Desconhecido'))}</div>
+                <p class="romance-quip">${escapeHtml(status ? (quips[status] ?? L('HR is taking notes.', 'O RH está tomando notas.')) : L('No romance flags in this save. Either you’re mysterious or the file is shy.', 'Nenhuma flag de romance neste save. Ou você é misterioso ou o arquivo é tímido.'))}</p>
             </div>
         </div>
         <div class="romance-diagnostic">
-            <div class="romance-metric${route.blazerRoute ? ' is-active' : ''}"><span>Mandy route</span><strong>${route.blazerRoute ? 'ACTIVE' : 'INACTIVE'}</strong></div>
-            <div class="romance-metric${route.visiRoute ? ' is-active' : ''}"><span>Visi route</span><strong>${route.visiRoute ? 'ACTIVE' : 'INACTIVE'}</strong></div>
             <div class="romance-metric"><span>Sweet Exit</span><strong>${route.sweet ?? '—'} / ${SWEET_EXIT_THRESHOLD}</strong></div>
-            <div class="romance-metric"><span>Leaned In</span><strong>${route.leanedIn ? 'YES' : 'NO'}</strong></div>
+            <div class="romance-metric"><span>${escapeHtml(L('Leaned In', 'Retribuiu o beijo (Visi)'))}</span><strong>${route.leanedIn ? L('YES', 'SIM') : L('NO', 'NÃO')}</strong></div>
         </div>`;
 
         const romanticItems = currentJourneyItems.filter(item => item.category === 'romantic');
         if (!romanticItems.length) {
-            html += '<div class="journey-empty">No romantic milestones found. Refreshingly drama-free.</div></div>';
+            html += `<div class="journey-empty">${escapeHtml(L('No romantic milestones found. Refreshingly drama-free.', 'Nenhum marco romântico encontrado. Livre de drama, refrescante.'))}</div></div>`;
             el.innerHTML = html;
             return;
         }
 
-        html += '<div class="journey-hint">Click an exhibit to enlarge the evidence. HR calls it “dating”; we call it “documentation.”</div>';
         const episodes = [...new Set(romanticItems.map(item => item.episode))]
             .sort((a, b) => episodeNumber(a) - episodeNumber(b));
-        for (const episode of episodes) {
+        for (const [index, episode] of episodes.entries()) {
             const episodeItems = romanticItems.filter(item => item.episode === episode);
-            html += `<div class="journey-episode-title">${escapeHtml(episode)} <span class="journey-episode-count">(${episodeItems.length})</span></div>`;
-            html += `<ul class="journey-list">${episodeItems.map(item => milestoneItemMarkup(item, episode)).join('')}</ul>`;
+            const open = index === episodes.length - 1;
+            html += `<details class="romance-episode"${open ? ' open' : ''}><summary class="journey-episode-title">${escapeHtml(episode)} <span class="journey-episode-count">(${episodeItems.length})</span></summary><ul class="journey-list">${episodeItems.map(item => milestoneItemMarkup(item, episode)).join('')}</ul></details>`;
         }
         html += '</div>';
         el.innerHTML = html;
@@ -1176,7 +1214,7 @@
             : `Transcript coverage: ${withContext}/${narrative.length} narrative choices include a preceding line from the dialogue data. Missing lines are marked rather than invented.${guardNote}`;
         const compact = pt ? `Transcrição ${withContext}/${narrative.length}` : `Transcript ${withContext}/${narrative.length}`;
         const guardShort = spoilerGuardEpisode !== 'all' ? ` · guard EP ${spoilerGuardEpisode}` : '';
-        choicesContextSummary.innerHTML = `<span class="choice-context-badge" title="${escapeHtml(full)}">${escapeHtml(compact + guardShort)} ⓘ</span>`;
+        choicesContextSummary.innerHTML = `<details class="choice-context-details"><summary class="choice-context-badge">${escapeHtml(compact + guardShort)} ⓘ</summary><div class="choice-context-popover">${escapeHtml(full)}</div></details>`;
     }
 
     function renderChoiceEpisodeFilters() {
@@ -1204,6 +1242,7 @@
 
     function renderChoicesList() {
         if (!choicesList) return;
+        const pt = uiLanguage === 'pt-BR';
         if (plannerMode?.checked) {
             renderChoicePlanner();
             return;
@@ -1282,14 +1321,14 @@
                 const known = choice.text != null;
                 const pickedHtml = known
                     ? escapeHtml(cleanChoiceText(choice.text))
-                    : `Unknown choice — <code>${escapeHtml(choice.optionId)}</code>`;
+                    : `${pt ? 'Escolha desconhecida' : 'Unknown choice'} — <code>${escapeHtml(choice.optionId)}</code>`;
                 const scene = formatNodeLabel(choice.node);
                 let imageHtml = '';
                 if (choice.image) {
                     const imageSrc = escapeHtml(choice.image);
                     const sceneTitle = cleanChoiceText(choice.text || 'Scene');
                     const srcset = thumbSrcset(choice.image);
-                    imageHtml = `<button type="button" class="choice-scene-thumb" data-image="${imageSrc}" data-title="${escapeHtml(sceneTitle)}" data-episode="${escapeHtml(scene || (choice.episode ? `EP ${choice.episode}` : 'SDN RECORDS'))}" aria-label="Enlarge scene: ${escapeHtml(sceneTitle)}"><img src="${imageSrc}"${srcset ? ` srcset="${escapeHtml(srcset)}" sizes="(max-width: 620px) 340px, 168px"` : ''} alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">Scene</span></button>`;
+                    imageHtml = `<button type="button" class="choice-scene-thumb" data-image="${imageSrc}" data-title="${escapeHtml(sceneTitle)}" data-episode="${escapeHtml(scene || (choice.episode ? `EP ${choice.episode}` : 'SDN RECORDS'))}" aria-label="${pt ? 'Ampliar cena' : 'Enlarge scene'}: ${escapeHtml(sceneTitle)}"><img src="${imageSrc}"${srcset ? ` srcset="${escapeHtml(srcset)}" sizes="(max-width: 620px) 340px, 168px"` : ''} alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">Scene</span></button>`;
                 }
                 let contextHtml = '';
                 if (contextEnabled) {
@@ -1487,7 +1526,7 @@
                 const picked = isPicked(entry);
                 const label = entry.text != null
                     ? escapeHtml(cleanChoiceText(entry.text))
-                    : `Unknown option — <code>${escapeHtml(entry.optionId)}</code>`;
+                    : `${pt ? 'Opção desconhecida' : 'Unknown option'} — <code>${escapeHtml(entry.optionId)}</code>`;
                 const meta = [
                     entry.speaker ? formatSpeaker(entry.speaker) : null,
                     formatNodeLabel(entry.node),
@@ -2050,7 +2089,12 @@
                                 `${alignmentPts} pts de alinhamento${axis.hasFinale ? ' + final' : ''}`
                             ))
                         : L(`${axis.checksSeen}/${axis.checksTotal} impulse checks`, `${axis.checksSeen}/${axis.checksTotal} checagens de impulso`);
-            const aria = `${axis.left} ${axis.leftLabel} versus ${axis.right} ${axis.rightLabel}: ${axis.leftPct}% toward ${axis.left}, result ${axis.side === '?' ? 'not enough data' : axis.side}`;
+            const axisTitleTr = tr(axis.title);
+            const leftLabelTr = tr(axis.leftLabel);
+            const rightLabelTr = tr(axis.rightLabel);
+            const aria = pt
+                ? `${axisTitleTr}: ${axis.left} ${leftLabelTr} versus ${axis.right} ${rightLabelTr}; ${axis.leftPct}% para ${axis.left}; resultado ${axis.side === '?' ? 'dados insuficientes' : axis.side}`
+                : `${axis.left} ${axis.leftLabel} versus ${axis.right} ${axis.rightLabel}: ${axis.leftPct}% toward ${axis.left}, result ${axis.side === '?' ? 'not enough data' : axis.side}`;
             return `<div class="player-axis">
                 <div class="player-axis-head">
                     <span class="player-axis-title">${escapeHtml(axis.title)}</span>
@@ -2466,13 +2510,13 @@
                     <h3 class="trophy-title">${L('What the save can prove', 'O que o save consegue provar')}</h3>
                     <p class="analysis-copy">${L('Official Dispatch trophies checked locally against save fields. Not a Steam or PSN sync; events the save does not record stay outside the save.', 'Troféus oficiais de Dispatch conferidos localmente contra campos do save. Não é sincronização com Steam ou PSN; eventos que o save não registra ficam fora do save.')}</p>
                 </div>
-                <div class="trophy-summary" aria-label="Trophy summary">
+                <div class="trophy-summary" aria-label="${escapeHtml(L('Trophy summary', 'Resumo de troféus'))}">
                     <div class="trophy-count trophy-count--earned"><strong>${counts.earned}</strong><span>${L('Earned', 'Ganhos')}</span></div>
                     <div class="trophy-count trophy-count--locked"><strong>${counts.locked}</strong><span>${L('Locked', 'Bloqueados')}</span></div>
                     <div class="trophy-count trophy-count--unknown"><strong>${counts.unknown}</strong><span>${L('Not in save', 'Fora do save')}</span></div>
                 </div>
             </div>
-            <div class="trophy-filters" id="trophyFilters" role="group" aria-label="Filter trophies">
+            <div class="trophy-filters" id="trophyFilters" role="group" aria-label="${escapeHtml(L('Filter trophies', 'Filtrar troféus'))}">
                 ${filterButton('known', L('Known', 'Confirmados'), knownCount)}
                 ${filterButton('earned', L('Earned', 'Ganhos'), counts.earned)}
                 ${filterButton('locked', L('Locked', 'Bloqueados'), counts.locked)}
@@ -2612,6 +2656,8 @@
         renderChoices(choices);
         renderProfileAnalysis(stats, choices);
         renderTrophies(stats, choices, null);
+        announceStatus(uiLanguage === 'pt-BR' ? 'Save carregado pelo link permanente.' : 'Save loaded from permalink.');
+        paperTitle?.focus({ preventScroll: true });
     }
 
     loadFromPermalink();
@@ -2861,12 +2907,14 @@
         }
     }
 
-    function renderComparePanel() {
+    function renderComparePanel(silent = false) {
         if (!comparePanel) return;
         if (!compareSave) {
             closeComparePanel();
             return;
         }
+        const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
         const statKeys = [...new Set([...Object.keys(allStats), ...Object.keys(compareSave.stats)])].sort();
         const changedStats = statKeys.filter(key => (allStats[key] ?? null) !== (compareSave.stats[key] ?? null));
         const keyOf = c => `${c.node || ''}:${c.optionId}`;
@@ -2877,36 +2925,51 @@
         const statRows = changedStats.map(key => `<tr><td><code>${escapeHtml(sanitizeName(key))}</code></td><td>${escapeHtml(String(allStats[key] ?? '—'))}</td><td>${escapeHtml(String(compareSave.stats[key] ?? '—'))}</td></tr>`).join('');
         const choiceList = (items, className) => items.length
             ? `<ul class="compare-choice-list ${className}">${items.map(c => {
-                const label = cleanChoiceText(c.text || `Unknown (${c.optionId})`);
-                const ep = c.episode ? `EP ${c.episode}` : 'Other';
+                const label = cleanChoiceText(c.text || L(`Unknown (${c.optionId})`, `Desconhecida (${c.optionId})`));
+                const ep = c.episode ? `EP ${c.episode}` : L('Other', 'Outro');
                 return `<li><span class="analysis-signal-ep">${escapeHtml(ep)}</span> ${escapeHtml(label)}</li>`;
             }).join('')}</ul>`
-            : '<div class="analysis-empty">None.</div>';
+            : `<div class="analysis-empty">${L('None.', 'Nenhuma.')}</div>`;
+        const statChangeLabel = pt
+            ? `${changedStats.length} ${changedStats.length === 1 ? 'stat alterado' : 'stats alterados'}`
+            : `${changedStats.length} stat change${changedStats.length === 1 ? '' : 's'}`;
+        const onlyOtherLabel = pt
+            ? `${onlyInOther.length} ${onlyInOther.length === 1 ? 'escolha só em' : 'escolhas só em'} ${compareSave.fileName}`
+            : `${onlyInOther.length} choice${onlyInOther.length === 1 ? '' : 's'} only in ${compareSave.fileName}`;
+        const onlyCurrentLabel = pt
+            ? `${onlyInCurrent.length} ${onlyInCurrent.length === 1 ? 'escolha só no' : 'escolhas só no'} save atual`
+            : `${onlyInCurrent.length} choice${onlyInCurrent.length === 1 ? '' : 's'} only in current`;
         comparePanel.innerHTML = `<div class="compare-head">
                 <div>
-                    <div class="analysis-kicker">Save comparison</div>
-                    <div class="compare-title">${escapeHtml(fileNameEl.textContent || 'Current save')} <span>vs</span> ${escapeHtml(compareSave.fileName)}</div>
+                    <div class="analysis-kicker">${L('Save comparison', 'Comparação de saves')}</div>
+                    <div class="compare-title">${escapeHtml(fileNameEl.textContent || L('Current save', 'Save atual'))} <span>vs</span> ${escapeHtml(compareSave.fileName)}</div>
                 </div>
-                <button type="button" class="btn-mini" id="compareCloseBtn" aria-label="Close comparison">✕ Close</button>
+                <button type="button" class="btn-mini" id="compareCloseBtn" aria-label="${L('Close comparison', 'Fechar comparação')}">✕ ${L('Close', 'Fechar')}</button>
             </div>
             <div class="compare-summary">
-                <span class="analysis-summary-pill">${changedStats.length} stat change${changedStats.length === 1 ? '' : 's'}</span>
-                <span class="analysis-summary-pill">${onlyInOther.length} choice${onlyInOther.length === 1 ? '' : 's'} only in ${escapeHtml(compareSave.fileName)}</span>
-                <span class="analysis-summary-pill">${onlyInCurrent.length} choice${onlyInCurrent.length === 1 ? '' : 's'} only in current</span>
+                <span class="analysis-summary-pill">${escapeHtml(statChangeLabel)}</span>
+                <span class="analysis-summary-pill">${escapeHtml(onlyOtherLabel)}</span>
+                <span class="analysis-summary-pill">${escapeHtml(onlyCurrentLabel)}</span>
             </div>
             <div class="compare-grid">
                 <div>
-                    <div class="analysis-kicker">Changed stats</div>
-                    ${changedStats.length ? `<div class="table-scroll"><table class="compare-table"><thead><tr><th>Stat</th><th>Current</th><th>Other</th></tr></thead><tbody>${statRows}</tbody></table></div>` : '<div class="analysis-empty">No stat differences. Eerily consistent.</div>'}
+                    <div class="analysis-kicker">${L('Changed stats', 'Stats alterados')}</div>
+                    ${changedStats.length ? `<div class="table-scroll"><table class="compare-table"><thead><tr><th>${L('Stat', 'Estatística')}</th><th>${L('Current', 'Atual')}</th><th>${L('Other', 'Outro')}</th></tr></thead><tbody>${statRows}</tbody></table></div>` : `<div class="analysis-empty">${L('No stat differences. Eerily consistent.', 'Nenhuma diferença de stats. Estranhamente consistente.')}</div>`}
                 </div>
                 <div>
-                    <div class="analysis-kicker">Only in ${escapeHtml(compareSave.fileName)}</div>
+                    <div class="analysis-kicker">${L('Only in', 'Só em')} ${escapeHtml(compareSave.fileName)}</div>
                     ${choiceList(onlyInOther, 'is-added')}
-                    <div class="analysis-kicker compare-kicker-gap">Only in current save</div>
+                    <div class="analysis-kicker compare-kicker-gap">${L('Only in current save', 'Só no save atual')}</div>
                     ${choiceList(onlyInCurrent, 'is-removed')}
                 </div>
             </div>`;
         comparePanel.classList.remove('d-none');
+        comparePanel.tabIndex = -1;
+        if (!silent) {
+            comparePanel.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth' });
+            comparePanel.focus({ preventScroll: true });
+            announceStatus(L(`Comparison loaded with ${compareSave.fileName}.`, `Comparação carregada com ${compareSave.fileName}.`));
+        }
     }
 
     function refreshTickerLines() {
@@ -3049,10 +3112,14 @@
             clear: 'Clear',
             sortStatName: 'Stat Name',
             sortStatValue: 'Value',
-            statsFoot: 'Click any row to copy the raw stat. HR will deny everything.',
+            statsFoot: 'Click a row or its copy button to copy the raw stat. HR will deny everything.',
             footer: 'This is a fan-made utility. I am in no way affiliated with AdHoc Studios.',
             langButton: 'PT-BR',
             skipLink: 'Skip to save upload',
+            retryUpload: 'Choose another .sav file',
+            recordsLabel: 'Records:',
+            copyAction: 'Copy',
+            copyColumn: 'Copy',
         },
         'pt-BR': {
             title: 'Visualizador de Save e Escolhas de Dispatch — SDN Records Department',
@@ -3100,10 +3167,14 @@
             clear: 'Limpar',
             sortStatName: 'Nome da estatística',
             sortStatValue: 'Valor',
-            statsFoot: 'Clique em qualquer linha para copiar o stat bruto. O RH vai negar tudo.',
+            statsFoot: 'Clique em uma linha ou no botão de copiar para copiar o stat bruto. O RH vai negar tudo.',
             footer: 'Ferramenta feita por fã. Sem qualquer vínculo com a AdHoc Studios.',
             langButton: 'EN',
             skipLink: 'Pular para o carregamento do save',
+            retryUpload: 'Escolher outro arquivo .sav',
+            recordsLabel: 'Registros:',
+            copyAction: 'Copiar',
+            copyColumn: 'Copiar',
         },
     };
 
@@ -3209,6 +3280,9 @@
             if (textNode) textNode.nodeValue = ` ${value}`;
         };
         setText('#skipLink', strings.skipLink);
+        setText('#retryUploadBtn', strings.retryUpload);
+        setText('.record-label', strings.recordsLabel);
+        setText('#statCopyHeader', strings.copyColumn);
         setText('#dispatchSubtitle', strings.subtitle);
         setText('.dispatch-eyebrow', strings.eyebrow);
         setText('.dispatch-tagline', strings.tagline);
@@ -3275,11 +3349,31 @@
         if (sortValueBtn) sortValueBtn.innerHTML = `${escapeHtml(strings.sortStatValue)} <span id="sortValueIcon"></span>`;
         setText('.stats-footnote', strings.statsFoot);
         setText('.footer-meta > span', strings.footer);
+        const pt = uiLanguage === 'pt-BR';
+        const setAria = (selector, value) => {
+            const el = document.querySelector(selector);
+            if (el) el.setAttribute('aria-label', value);
+        };
+        setAria('#uploadZone', pt ? 'Enviar arquivo de save do Dispatch' : 'Upload Dispatch save file');
+        setAria('#saveFinderOs', pt ? 'Sistema operacional' : 'Operating system');
+        setAria('.paper-tabs', pt ? 'Seções de análise do save' : 'Save analysis sections');
+        setAria('#fileInput', pt ? 'Arquivo de save do Dispatch' : 'Dispatch save file');
+        setAria('#choiceSearch', pt ? 'Filtrar escolhas de diálogo' : 'Filter dialogue choices');
+        setAria('#choiceSpeakerFilter', pt ? 'Filtrar por falante' : 'Filter by speaker');
+        setAria('#choiceSort', pt ? 'Ordenar escolhas de diálogo' : 'Sort dialogue choices');
+        setAria('#spoilerGuard', pt ? 'Esconder spoilers depois do episódio' : 'Hide spoilers after episode');
+        setAria('#choiceEpisodeFilters', pt ? 'Filtrar escolhas por episódio' : 'Filter choices by episode');
+        setAria('#compareInput', pt ? 'Segundo save do Dispatch para comparação' : 'Second Dispatch save file for comparison');
         refreshTickerLines();
         if (uiLanguage === 'pt-BR') {
             if (Object.keys(allStats).length) {
                 renderProfile(allStats);
                 renderProfileAnalysis(allStats, allChoices);
+                renderJourney(allStats);
+                renderStatsFilterChips();
+                renderStats();
+                if (currentTrophyData) renderTrophyCase();
+                if (compareSave) renderComparePanel(true);
             }
             if (allChoices.length || choicesList?.children.length) {
                 renderChoiceEpisodeFilters();
@@ -3294,6 +3388,11 @@
             if (Object.keys(allStats).length) {
                 renderProfile(allStats);
                 renderProfileAnalysis(allStats, allChoices);
+                renderJourney(allStats);
+                renderStatsFilterChips();
+                renderStats();
+                if (currentTrophyData) renderTrophyCase();
+                if (compareSave) renderComparePanel(true);
             }
             if (allChoices.length || choicesList?.children.length) {
                 renderChoiceEpisodeFilters();
@@ -3321,11 +3420,18 @@
         dispatchTicker?.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showNextTickerHeadline(); }
         });
-        if (!tickerTimer) {
+        const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+        const startTickerTimer = () => {
+            if (tickerTimer) { clearInterval(tickerTimer); tickerTimer = null; }
+            if (motionQuery?.matches) return;
             tickerTimer = setInterval(() => {
                 if (!document.hidden) showNextTickerHeadline();
             }, 7000);
-        }
+        };
+        dispatchTicker?.addEventListener('mouseenter', () => { if (tickerTimer) { clearInterval(tickerTimer); tickerTimer = null; } });
+        dispatchTicker?.addEventListener('mouseleave', startTickerTimer);
+        motionQuery?.addEventListener?.('change', startTickerTimer);
+        startTickerTimer();
     }
 
     function copyText(text) {
@@ -3347,6 +3453,7 @@
         const isLinux = saveFinderOsChoice !== 'windows';
         const osLabel = isLinux ? L('Linux / Steam Deck', 'Linux / Steam Deck') : 'Windows';
         if (saveFinderTitle) saveFinderTitle.textContent = L('Find your Dispatch save', 'Achar o seu save de Dispatch');
+        if (saveFinderKicker) saveFinderKicker.textContent = L('SDN HELP DESK // LOCAL FILE', 'SDN HELP DESK // ARQUIVO LOCAL');
         if (saveFinderDetected) {
             saveFinderDetected.textContent = L(
                 `Detected: ${osLabel} · click the SaveSlot file here drive or drop the .sav file.`,
@@ -3465,6 +3572,7 @@
         }
         if (e.target.closest('#compareCloseBtn')) {
             closeComparePanel();
+            compareBtn?.focus();
             return;
         }
         if (e.target.closest('#paperStampBtn')) {
@@ -3556,6 +3664,10 @@
     });
 
     ejectBtn.addEventListener('click', resetToUpload);
+    retryUploadBtn?.addEventListener('click', () => {
+        resetToUpload();
+        fileInput.click();
+    });
 
     linkBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -3578,6 +3690,34 @@
     });
 
     exportMenu?.addEventListener('click', (e) => e.stopPropagation());
+    exportMenuBtn?.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        if (!exportMenu?.classList.contains('is-open')) {
+            exportMenu?.classList.add('is-open');
+            exportMenuBtn.setAttribute('aria-expanded', 'true');
+        }
+        exportMenu?.querySelector('.export-menu-item')?.focus();
+    });
+    exportMenu?.addEventListener('keydown', (e) => {
+        const items = [...exportMenu.querySelectorAll('.export-menu-item')];
+        if (!items.length) return;
+        const idx = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            e.stopPropagation();
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            items[(idx + step + items.length) % items.length]?.focus();
+        } else if (e.key === 'Home' || e.key === 'End') {
+            e.preventDefault();
+            (e.key === 'Home' ? items[0] : items[items.length - 1])?.focus();
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            closeExportMenu();
+            exportMenuBtn?.focus();
+        }
+    });
 
     exportBtn?.addEventListener('click', () => { downloadExport(); closeExportMenu(); });
     exportMdBtn?.addEventListener('click', () => { downloadMarkdown(); closeExportMenu(); });
@@ -3603,12 +3743,26 @@
         closeExportMenu();
     });
 
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (exportMenu?.classList.contains('is-open')) {
+            closeExportMenu();
+            exportMenuBtn?.focus();
+            return;
+        }
+        if (comparePanel && !comparePanel.classList.contains('d-none')) {
+            closeComparePanel();
+            compareBtn?.focus();
+        }
+    });
+
     const tabs = [...document.querySelectorAll('.paper-tab')];
     function activateTab(tab) {
         for (const t of tabs) {
             const active = t === tab;
             t.classList.toggle('active', active);
             t.setAttribute('aria-selected', String(active));
+            t.tabIndex = active ? 0 : -1;
         }
         for (const panel of document.querySelectorAll('.paper-tab-content')) {
             panel.classList.toggle('active', panel.id === 'tab-' + tab.dataset.tab);
@@ -3616,11 +3770,17 @@
     }
 
     tabs.forEach((tab, index) => {
+        tab.tabIndex = tab.classList.contains('active') ? 0 : -1;
         tab.addEventListener('click', () => activateTab(tab));
         tab.addEventListener('keydown', (e) => {
-            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            let nextIndex = null;
+            if (e.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+            else if (e.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+            else if (e.key === 'Home') nextIndex = 0;
+            else if (e.key === 'End') nextIndex = tabs.length - 1;
+            if (nextIndex == null) return;
             e.preventDefault();
-            const next = tabs[(index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+            const next = tabs[nextIndex];
             activateTab(next);
             next.focus();
         });
@@ -3662,6 +3822,16 @@
 
     renderSaveFinder();
     initHeaderInteractions();
+
+    let printOpenedDetails = [];
+    window.addEventListener('beforeprint', () => {
+        printOpenedDetails = [...document.querySelectorAll('details:not([open])')];
+        printOpenedDetails.forEach(details => { details.open = true; });
+    });
+    window.addEventListener('afterprint', () => {
+        printOpenedDetails.forEach(details => { details.open = false; });
+        printOpenedDetails = [];
+    });
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         window.addEventListener('load', () => {

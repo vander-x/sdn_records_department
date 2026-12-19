@@ -280,6 +280,8 @@ export const pt_ui_texts = {
     "Canvas unavailable in this browser.": "Canvas indisponível neste navegador.",
     "PNG export failed. HR blames browser permissions.": "Falha ao exportar PNG. O RH culpa as permissões do navegador.",
     "Profile card exported as PNG. No save file included.": "Card de perfil exportado em PNG. Nenhum arquivo de save incluído.",
+    "Please choose a Dispatch .sav file (SaveSlot0.sav, SaveSlot1.sav, etc.). HR rejects everything else on principle.": "Escolha um arquivo .sav de Dispatch (SaveSlot0.sav, SaveSlot1.sav etc.). O RH rejeita o resto por princípio.",
+    "That file is too large to be a Dispatch save file.": "Esse arquivo é grande demais para ser um save de Dispatch.",
     "Compare needs a Dispatch .sav file. Try one with fewer mysteries.": "A comparação precisa de um .sav de Dispatch. Tente um com menos mistérios.",
     "That comparison file is too large to be a Dispatch save.": "Esse arquivo de comparação é grande demais para ser um save de Dispatch.",
     "Job title updated. Pay grade unchanged.": "Cargo atualizado. Salário continua o mesmo.",
