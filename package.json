@@ -10,7 +10,9 @@
     "test:dashboard": "node tests/dashboard_flow.mjs",
     "test:keyboard": "node tests/keyboard_a11y.mjs",
     "test:lighthouse": "node tests/lighthouse_audit.mjs",
-    "test:published": "node tests/published_audit.mjs"
+    "test:published": "node tests/published_audit.mjs",
+    "test:upload": "node tests/upload_compare_flow.mjs",
+    "test:reflow": "node tests/zoom_reflow.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.14.1",

@@ -4711,3 +4711,9 @@ body { font-size: 15px; }
 
 /* Hide footer during boot so late content never causes layout shift */
 .boot .page-footer { display: none !important; }
+
+/* Fatal upload error: show a clean error panel instead of empty dossier skeleton */
+.hr-paper.has-fatal-error .paper-header,
+.hr-paper.has-fatal-error .profile-row,
+.hr-paper.has-fatal-error .paper-records { display: none; }
+.hr-paper.has-fatal-error #errorDisplay { margin: 18px; }

@@ -65,5 +65,30 @@ export async function makeSamplePermalink(baseUrl, stats) {
     const choicePart = await encodeChoiceIds(choices);
     const payload = [`bp:${bp}`, `bv:${bv}`, ...parts];
     if (choicePart) payload.push(`c:${choicePart}`);
-    return `${baseUrl}/?s=${Buffer.from(payload.join('|')).toString('base64')}`;
+    return `${baseUrl.replace(/\/$/, '')}/?s=${Buffer.from(payload.join('|')).toString('base64')}`;
+}
+
+// Minimal valid uncompressed GVAS save accepted by SavReader (header + None terminator).
+export function makeMinimalSavBuffer() {
+    const parts = [];
+    const u32 = value => { const b = Buffer.alloc(4); b.writeUInt32LE(value); parts.push(b); };
+    const i32 = value => { const b = Buffer.alloc(4); b.writeInt32LE(value); parts.push(b); };
+    const i16 = value => { const b = Buffer.alloc(2); b.writeInt16LE(value); parts.push(b); };
+    const str = value => {
+        if (!value) { i32(0); return; }
+        const b = Buffer.from(`${value}\0`, 'utf8');
+        i32(b.length);
+        parts.push(b);
+    };
+    parts.push(Buffer.from('GVAS'));
+    i32(3);
+    i32(522);
+    i16(4); i16(27); i16(2);
+    u32(1);
+    str('');
+    i32(3);
+    i32(0);
+    str('SaveGame');
+    str('None');
+    return Buffer.concat(parts);
 }

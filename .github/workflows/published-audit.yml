@@ -25,6 +25,11 @@ jobs:
         env:
           BASE_URL: https://vander-x.github.io/sdn_records_department/
           ARTIFACTS_DIR: published-artifacts
+      - name: Lighthouse budgets against published build
+        run: npm run test:lighthouse
+        env:
+          BASE_URL: https://vander-x.github.io/sdn_records_department/
+          ARTIFACTS_DIR: published-artifacts
       - name: Upload published screenshots
         if: always()
         uses: actions/upload-artifact@v4

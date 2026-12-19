@@ -264,8 +264,19 @@
         return uiLanguage === 'pt-BR' ? translateCoreText(message) : message;
     }
 
+    function friendlyParseError(err) {
+        const raw = err?.message || String(err || '');
+        const pt = uiLanguage === 'pt-BR';
+        if (/HeaderProperty|GVAS|Unknown property type|offset|Uint8|buffer|invalid|obfuscated/i.test(raw)) {
+            return pt
+                ? 'Não foi possível ler este arquivo como um save do Dispatch. Verifique se é um SaveSlot0.sav–SaveSlot3.sav válido e não danificado.'
+                : 'Could not read this file as a Dispatch save. Check that it is a valid, uncorrupted SaveSlot0.sav–SaveSlot3.sav file.';
+        }
+        return raw;
+    }
+
     function updateSkipLink() {
-        const hasResults = Object.keys(allStats).length > 0;
+        const hasResults = Boolean(fileInfoSection && !fileInfoSection.classList.contains('d-none'));
         const pt = uiLanguage === 'pt-BR';
         if (!skipLink) return;
         skipLink.href = hasResults ? '#paperTitle' : '#uploadZone';
@@ -279,11 +290,12 @@
         uploadZone.classList.add('d-none');
         saveFinder?.classList.add('d-none');
         fileInfoSection.classList.remove('d-none');
+        document.querySelector('.hr-paper')?.classList.add('has-fatal-error');
         errorDisplay.classList.remove('d-none');
         const localized = localizeMessage(message);
         errorMessage.textContent = localized;
         announceStatus(localized);
-        errorDisplay.focus({ preventScroll: true });
+        errorDisplay.focus();
     }
 
     async function parseSaveFile(file) {
@@ -318,6 +330,7 @@
         fileNameEl.textContent = file.name;
         fileSizeEl.textContent = formatFileSize(file.size);
         errorDisplay.classList.add('d-none');
+        document.querySelector('.hr-paper')?.classList.remove('has-fatal-error');
 
         if (!file.name.toLowerCase().endsWith('.sav')) {
             showFatalError('Please choose a Dispatch .sav file (SaveSlot0.sav, SaveSlot1.sav, etc.). HR rejects everything else on principle.');
@@ -361,7 +374,7 @@
             announceStatus(loadedMsg);
             paperTitle?.focus({ preventScroll: true });
         } catch (err) {
-            showFatalError(err?.message || String(err));
+            showFatalError(friendlyParseError(err));
         } finally {
             uploadZone.removeAttribute('aria-busy');
             fileInfoSection.removeAttribute('aria-busy');
@@ -2144,6 +2157,7 @@
             ? L('Visi killed Shroud', 'Visi matou Shroud')
             : killed === 1 ? L('Killed Shroud', 'Matou Shroud') : killed === 0 ? L('Spared Shroud', 'Poupou Shroud') : L('Unknown', 'Desconhecido');
         const visiText = summary.visiGood === true ? L('Hero path', 'Caminho de herói') : summary.visiGood === false ? L('Villain path', 'Caminho de vilã') : L('Unknown', 'Desconhecido');
+        const alignmentLabel = summary.alignment.key === 'unknown' ? L('Unknown', 'Desconhecido') : summary.alignment.label;
         const relationshipText = summary.relationship === 'Blonde Blazer (Mandy)'
             ? 'Blonde Blazer (Mandy)'
             : summary.relationship === 'Invisigal (Courtney)'
@@ -2165,8 +2179,8 @@
             `Run em andamento — ${narrative.length} escolhas até o Episódio ${maxEpisode || '—'} · ${profile.knownAxes}/4 eixos de persona detectados. O debrief fecha no final do Episódio 8.`
         );
         const completedSummary = L(
-            `Run closed with the ${summary.alignment.label} ending${summary.relationship && summary.relationship !== 'None' ? ` and ${summary.relationship} route` : ''}. ${trophies.counts.earned} trophies confirmed from this save; ${catalog.untested} catalog options still unseen.`,
-            `Run fechada com o final ${summary.alignment.label}${summary.relationship && summary.relationship !== 'None' ? ` e rota ${summary.relationship}` : ''}. ${trophies.counts.earned} troféus confirmados neste save; ${catalog.untested} opções do catálogo ainda não vistas.`
+            `Run closed with the ${alignmentLabel} ending${summary.relationship && summary.relationship !== 'None' ? ` and ${summary.relationship} route` : ''}. ${trophies.counts.earned} trophies confirmed from this save; ${catalog.untested} catalog options still unseen.`,
+            `Run fechada com o final ${alignmentLabel}${summary.relationship && summary.relationship !== 'None' ? ` e rota ${summary.relationship}` : ''}. ${trophies.counts.earned} troféus confirmados neste save; ${catalog.untested} opções do catálogo ainda não vistas.`
         );
         const summaryLine = completed ? completedSummary : openSummary;
 
@@ -2229,7 +2243,7 @@
             <div class="debrief-grid">
                 ${tile(
                     completed ? L('Ending', 'Final') : L('Ending lean', 'Tendência de final'),
-                    summary.alignment.label,
+                    alignmentLabel,
                     L(
                         `Hero ${summary.alignment.hero ?? '—'} / Antihero ${summary.alignment.antihero ?? '—'}`,
                         `Herói ${summary.alignment.hero ?? '—'} / Anti-herói ${summary.alignment.antihero ?? '—'}`
@@ -2491,6 +2505,7 @@
         saveFinder?.classList.remove('d-none');
         linkBtn.classList.remove('d-none');
         errorDisplay.classList.add('d-none');
+        document.querySelector('.hr-paper')?.classList.remove('has-fatal-error');
         searchInput.value = '';
         if (choiceSearch) choiceSearch.value = '';
         if (showQte) showQte.checked = false;
@@ -2602,12 +2617,12 @@
         allChoices = choices;
         allGameplay = null;
         trophyFilter = 'known';
-        updateSkipLink();
         fileNameEl.textContent = 'permalink';
         fileSizeEl.textContent = '—';
         uploadZone.classList.add('d-none');
         saveFinder?.classList.add('d-none');
         fileInfoSection.classList.remove('d-none');
+        updateSkipLink();
         renderProfile(stats);
         resetStatsView();
         renderJourney(stats);
@@ -3079,6 +3094,7 @@
             recordsLabel: 'Records:',
             copyAction: 'Copy',
             copyColumn: 'Copy',
+            parseError: '!! Parse Error',
         },
         'pt-BR': {
             title: 'Visualizador de Save e Escolhas de Dispatch — SDN Records Department',
@@ -3134,6 +3150,7 @@
             recordsLabel: 'Registros:',
             copyAction: 'Copiar',
             copyColumn: 'Copiar',
+            parseError: '!! Erro de leitura',
         },
     };
 
@@ -3244,6 +3261,7 @@
         setText('#uploadZoneHelp', pt ? 'Abre o seletor de arquivo para SaveSlot0.sav até SaveSlot3.sav. Você também pode arrastar o .sav aqui.' : 'Opens the file picker for SaveSlot0.sav to SaveSlot3.sav. You can also drop a .sav file here.');
         setText('.record-label', strings.recordsLabel);
         setText('#statCopyHeader', strings.copyColumn);
+        setText('.error-head', strings.parseError);
         setText('#dispatchSubtitle', strings.subtitle);
         setText('.dispatch-eyebrow', strings.eyebrow);
         setText('.dispatch-tagline', strings.tagline);
@@ -3315,6 +3333,7 @@
             if (el) el.setAttribute('aria-label', value);
         };
         setAria('#saveFinderOs', pt ? 'Sistema operacional' : 'Operating system');
+        setAria('#profileQuickChips', pt ? 'Links rápidos do perfil' : 'Quick profile links');
         setAria('.paper-tabs', pt ? 'Seções de análise do save' : 'Save analysis sections');
         setAria('#fileInput', pt ? 'Arquivo de save do Dispatch' : 'Dispatch save file');
         setAria('#choiceSearch', pt ? 'Filtrar escolhas de diálogo' : 'Filter dialogue choices');
@@ -3536,7 +3555,7 @@
         }
         if (e.target.closest('#compareCloseBtn')) {
             closeComparePanel();
-            compareBtn?.focus();
+            (exportMenuBtn || compareBtn)?.focus();
             return;
         }
         if (e.target.closest('#paperStampBtn')) {
@@ -3709,7 +3728,7 @@
         }
         if (comparePanel && !comparePanel.classList.contains('d-none')) {
             closeComparePanel();
-            compareBtn?.focus();
+            (exportMenuBtn || compareBtn)?.focus();
         }
     });
 

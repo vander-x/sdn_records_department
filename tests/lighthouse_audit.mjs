@@ -32,7 +32,15 @@ if (!chromePath) {
 }
 process.env.CHROME_PATH = chromePath;
 
-const { server, baseUrl } = await startStaticServer(root);
+const rawBase = process.env.BASE_URL || process.env.LIGHTHOUSE_BASE_URL || '';
+const publishedBase = rawBase ? rawBase.replace(/\/?$/, '/') : '';
+let server = null;
+let baseUrl = publishedBase;
+if (!baseUrl) {
+    const started = await startStaticServer(root);
+    server = started.server;
+    baseUrl = started.baseUrl;
+}
 const chrome = await chromeLauncher.launch({
     chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--lang=en-US', '--accept-lang=en-US'],
 });
@@ -73,5 +81,5 @@ try {
     else process.exitCode = 1;
 } finally {
     try { await chrome.kill(); } catch {}
-    server.close();
+    if (server) server.close();
 }
