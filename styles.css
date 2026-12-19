@@ -4825,3 +4825,21 @@ body { font-size: 15px; }
     color: #6c5127;
 }
 .trophy-more[open] > summary { margin-bottom: 8px; }
+.choice-more {
+    margin: 8px 0 4px;
+    padding: 8px 10px;
+    border: 2px dashed #17110a;
+    background: #fffdf6;
+}
+.choice-more > summary {
+    cursor: pointer;
+    font-family: var(--display);
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #6c5127;
+}
+.choice-more[open] > summary { margin-bottom: 8px; }
+.choice-more .journey-episode-title { margin-top: 10px; }
+.choice-more .journey-episode-title:first-of-type { margin-top: 0; }

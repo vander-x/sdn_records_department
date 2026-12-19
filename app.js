@@ -269,8 +269,8 @@
         const pt = uiLanguage === 'pt-BR';
         if (/HeaderProperty|GVAS|Unknown property type|offset|Uint8|buffer|invalid|obfuscated/i.test(raw)) {
             return pt
-                ? 'Não foi possível ler este arquivo como um save do Dispatch. Verifique se é um SaveSlot0.sav–SaveSlot3.sav válido e não danificado.'
-                : 'Could not read this file as a Dispatch save. Check that it is a valid, uncorrupted SaveSlot0.sav–SaveSlot3.sav file.';
+                ? 'Não foi possível ler este arquivo como um save do Dispatch. Confira se é um SaveSlot0.sav–SaveSlot3.sav válido e sem corrupção. O RH não conseguiu abrir o dossiê.'
+                : 'Could not read this file as a Dispatch save. Check that it is a valid, uncorrupted SaveSlot0.sav–SaveSlot3.sav file. HR could not open the dossier.';
         }
         return raw;
     }
@@ -1157,7 +1157,7 @@
             sessionStorage.setItem(UI_PREFS_KEY, JSON.stringify({
                 plannerMode: Boolean(plannerMode?.checked),
                 spoilerGuard: spoilerGuard?.value || 'all',
-                showContext: showContext ? Boolean(showContext.checked) : true,
+                showContext: showContext ? Boolean(showContext.checked) : false,
                 onlyContext: Boolean(onlyContext?.checked),
                 onlySpecificImage: Boolean(onlySpecificImage?.checked),
                 showQte: Boolean(showQte?.checked),
@@ -1183,7 +1183,7 @@
             spoilerGuard.value = guard;
             spoilerGuardEpisode = guard === 'all' ? 'all' : Number(guard);
         }
-        if (showContext) showContext.checked = prefs.showContext !== false;
+        if (showContext) showContext.checked = Boolean(prefs.showContext);
         if (onlyContext) onlyContext.checked = Boolean(prefs.onlyContext);
         if (onlySpecificImage) onlySpecificImage.checked = Boolean(prefs.onlySpecificImage);
         if (showQte) showQte.checked = Boolean(prefs.showQte);
@@ -1286,13 +1286,14 @@
     function renderChoicesList() {
         if (!choicesList) return;
         const pt = uiLanguage === 'pt-BR';
+        const L = (en, ptText) => pt ? ptText : en;
         if (plannerMode?.checked) {
             renderChoicePlanner();
             return;
         }
         const query = (choiceSearch?.value || '').trim().toLowerCase();
         const includePlaceholders = Boolean(showQte?.checked);
-        const contextEnabled = showContext ? Boolean(showContext.checked) : true;
+        const contextEnabled = showContext ? Boolean(showContext.checked) : false;
         const speakerFilter = choiceSpeakerFilter?.value || 'all';
         const requireContext = Boolean(onlyContext?.checked);
         const requireSpecificImage = Boolean(onlySpecificImage?.checked);
@@ -1336,11 +1337,6 @@
             );
         }
 
-        const byEpisode = new Map();
-        for (const choice of ordered) {
-            if (!byEpisode.has(choice.episode)) byEpisode.set(choice.episode, []);
-            byEpisode.get(choice.episode).push(choice);
-        }
         const missingOrder = new Map();
         let missingSeq = 0;
         for (const choice of allChoices) {
@@ -1348,62 +1344,82 @@
             if (!choice.context && !isPlaceholder) missingOrder.set(choice, missingSeq++);
         }
 
-        const episodes = [...byEpisode.keys()].sort((a, b) => {
-            if (sortMode === 'rarest') {
-                const minPercent = ep => Math.min(...byEpisode.get(ep).map(c => c.globalStats?.percent ?? 101));
-                return minPercent(a) - minPercent(b) || (a ?? 0) - (b ?? 0);
+        const renderGroups = list => {
+            const byEpisode = new Map();
+            for (const choice of list) {
+                if (!byEpisode.has(choice.episode)) byEpisode.set(choice.episode, []);
+                byEpisode.get(choice.episode).push(choice);
             }
-            return (a ?? 0) - (b ?? 0);
-        });
-        let html = '<div class="journey-wrap">';
-        for (const episode of episodes) {
-            const items = byEpisode.get(episode);
-            const label = episode ? `Episode ${episode}` : 'Other';
-            html += `<div class="journey-episode-title">${escapeHtml(label)} <span class="journey-episode-count">(${items.length})</span></div><ul class="choice-list">`;
-            html += items.map(choice => {
-                const known = choice.text != null;
-                const pickedHtml = known
-                    ? escapeHtml(cleanChoiceText(choice.text))
-                    : `${pt ? 'Escolha desconhecida' : 'Unknown choice'} — <code>${escapeHtml(choice.optionId)}</code>`;
-                const scene = formatNodeLabel(choice.node);
-                let imageHtml = '';
-                if (choice.image) {
-                    const imageSrc = escapeHtml(choice.image);
-                    const sceneTitle = cleanChoiceText(choice.text || 'Scene');
-                    const srcset = thumbSrcset(choice.image);
-                    imageHtml = `<button type="button" class="choice-scene-thumb" data-image="${imageSrc}" data-title="${escapeHtml(sceneTitle)}" data-episode="${escapeHtml(scene || (choice.episode ? `EP ${choice.episode}` : 'SDN RECORDS'))}" aria-label="${pt ? 'Cena' : 'Scene'}: ${escapeHtml(sceneTitle)}"><img src="${imageSrc}"${srcset ? ` srcset="${escapeHtml(srcset)}" sizes="(max-width: 620px) 340px, 168px"` : ''} alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">${pt ? 'Cena' : 'Scene'}</span></button>`;
+            const episodes = [...byEpisode.keys()].sort((a, b) => {
+                if (sortMode === 'rarest') {
+                    const minPercent = ep => Math.min(...byEpisode.get(ep).map(c => c.globalStats?.percent ?? 101));
+                    return minPercent(a) - minPercent(b) || (a ?? 0) - (b ?? 0);
                 }
-                let contextHtml = '';
-                if (contextEnabled) {
-                    if (choice.context) {
-                        contextHtml = `<div class="choice-transcript">
-                            <span class="choice-speaker">${escapeHtml(formatSpeaker(choice.speaker))}</span>
-                            <blockquote class="choice-context-text">${escapeHtml(cleanChoiceText(choice.context))}</blockquote>
-                        </div>`;
-                    } else {
-                        contextHtml = `<div class="choice-transcript choice-transcript--missing">
-                            <span class="choice-scene-tag">${escapeHtml(scene || `EP ${choice.episode}`)}</span>
-                            <span class="choice-context-text">${escapeHtml(MISSING_CONTEXT_LINES[(missingOrder.get(choice) ?? 0) % MISSING_CONTEXT_LINES.length])}</span>
-                        </div>`;
+                return (a ?? 0) - (b ?? 0);
+            });
+            let out = '';
+            for (const episode of episodes) {
+                const items = byEpisode.get(episode);
+                const label = episode ? L(`Episode ${episode}`, `Episódio ${episode}`) : L('Other', 'Outro');
+                out += `<div class="journey-episode-title">${escapeHtml(label)} <span class="journey-episode-count">(${items.length})</span></div><ul class="choice-list">`;
+                out += items.map(choice => {
+                    const known = choice.text != null;
+                    const pickedHtml = known
+                        ? escapeHtml(cleanChoiceText(choice.text))
+                        : `${pt ? 'Escolha desconhecida' : 'Unknown choice'} — <code>${escapeHtml(choice.optionId)}</code>`;
+                    const scene = formatNodeLabel(choice.node);
+                    let imageHtml = '';
+                    if (choice.image) {
+                        const imageSrc = escapeHtml(choice.image);
+                        const sceneTitle = cleanChoiceText(choice.text || 'Scene');
+                        const srcset = thumbSrcset(choice.image);
+                        imageHtml = `<button type="button" class="choice-scene-thumb" data-image="${imageSrc}" data-title="${escapeHtml(sceneTitle)}" data-episode="${escapeHtml(scene || (choice.episode ? `EP ${choice.episode}` : 'SDN RECORDS'))}" aria-label="${pt ? 'Cena' : 'Scene'}: ${escapeHtml(sceneTitle)}"><img src="${imageSrc}"${srcset ? ` srcset="${escapeHtml(srcset)}" sizes="(max-width: 620px) 340px, 168px"` : ''} alt="" loading="lazy" decoding="async"><span class="choice-scene-hint">${pt ? 'Cena' : 'Scene'}</span></button>`;
                     }
-                }
-                const globalHtml = choice.globalStats
-                    ? `<span class="choice-global-stat">${escapeHtml(choice.globalStats.text || `${choice.globalStats.percent}% of players picked this.`)}</span>`
-                    : '';
-                return `<li class="choice-card${contextEnabled ? '' : ' choice-card--compact'}${choice.image ? ' choice-card--with-image' : ''}${known ? '' : ' choice-card--unknown'}">
-                    ${imageHtml}
-                    ${contextHtml}
-                    <div class="choice-picked">
-                        <span class="choice-picked-label">You picked</span>
-                        <span class="choice-picked-text${known ? '' : ' choice-unknown'}">${pickedHtml}</span>
-                        ${globalHtml}
-                    </div>
-                </li>`;
-            }).join('');
-            html += '</ul>';
+                    let contextHtml = '';
+                    if (contextEnabled) {
+                        if (choice.context) {
+                            contextHtml = `<div class="choice-transcript">
+                                <span class="choice-speaker">${escapeHtml(formatSpeaker(choice.speaker))}</span>
+                                <blockquote class="choice-context-text">${escapeHtml(cleanChoiceText(choice.context))}</blockquote>
+                            </div>`;
+                        } else {
+                            contextHtml = `<div class="choice-transcript choice-transcript--missing">
+                                <span class="choice-scene-tag">${escapeHtml(scene || `EP ${choice.episode}`)}</span>
+                                <span class="choice-context-text">${escapeHtml(MISSING_CONTEXT_LINES[(missingOrder.get(choice) ?? 0) % MISSING_CONTEXT_LINES.length])}</span>
+                            </div>`;
+                        }
+                    }
+                    const globalHtml = choice.globalStats
+                        ? `<span class="choice-global-stat">${escapeHtml(choice.globalStats.text || `${choice.globalStats.percent}% of players picked this.`)}</span>`
+                        : '';
+                    return `<li class="choice-card${contextEnabled ? '' : ' choice-card--compact'}${choice.image ? ' choice-card--with-image' : ''}${known ? '' : ' choice-card--unknown'}">
+                        ${imageHtml}
+                        ${contextHtml}
+                        <div class="choice-picked">
+                            <span class="choice-picked-label">You picked</span>
+                            <span class="choice-picked-text${known ? '' : ' choice-unknown'}">${pickedHtml}</span>
+                            ${globalHtml}
+                        </div>
+                    </li>`;
+                }).join('');
+                out += '</ul>';
+            }
+            return out;
+        };
+
+        const visibleLimit = 6;
+        const visibleChoices = ordered.slice(0, visibleLimit);
+        const extraChoices = ordered.slice(visibleLimit);
+        let html = '<div class="journey-wrap">';
+        html += renderGroups(visibleChoices);
+        if (extraChoices.length) {
+            html += `<details class="choice-more"><summary>${escapeHtml(L(`Show all ${ordered.length} choices (+${extraChoices.length})`, `Ver todas as ${ordered.length} escolhas (+${extraChoices.length})`))}</summary>${renderGroups(extraChoices)}</details>`;
         }
-        if (!episodes.length) {
-            html += `<div class="journey-empty">${allChoices.length ? 'No choices match. Even the interns are confused.' : 'No dialogue choices found. Quiet in a way HR does not like.'}</div>`;
+        if (!ordered.length) {
+            const emptyText = allChoices.length
+                ? L('No choices match. Even the interns are confused.', 'Nenhuma escolha corresponde. Até os estagiários estão confusos.')
+                : L('No dialogue choices found. Quiet in a way HR does not like.', 'Nenhuma escolha de diálogo encontrada. Silêncio de um jeito que o RH não gosta.');
+            html += `<div class="journey-empty">${escapeHtml(emptyText)}</div>`;
         }
         html += '</div>';
         choicesList.innerHTML = html;
@@ -2575,7 +2591,7 @@
         if (choiceEpisodeFilters) choiceEpisodeFilters.innerHTML = '';
         if (choicesCount) choicesCount.textContent = '0 choices';
         if (choicesContextSummary) choicesContextSummary.innerHTML = '';
-        if (showContext) showContext.checked = true;
+        if (showContext) showContext.checked = false;
         if (onlyContext) onlyContext.checked = false;
         if (onlySpecificImage) onlySpecificImage.checked = false;
         if (choiceSpeakerFilter) choiceSpeakerFilter.value = 'all';
@@ -3018,7 +3034,7 @@
             }).join('')}</ul>`
             : `<div class="analysis-empty">${L('None.', 'Nenhuma.')}</div>`;
         const statChangeLabel = pt
-            ? `${changedStats.length} ${changedStats.length === 1 ? 'stat alterado' : 'stats alterados'}`
+            ? `${changedStats.length} ${changedStats.length === 1 ? 'estatística alterada' : 'estatísticas alteradas'}`
             : `${changedStats.length} stat change${changedStats.length === 1 ? '' : 's'}`;
         const onlyOtherLabel = pt
             ? `${onlyInOther.length} ${onlyInOther.length === 1 ? 'escolha só em' : 'escolhas só em'} ${compareSave.fileName}`
@@ -3181,12 +3197,12 @@
             modeMine: 'My choices',
             modePlanner: 'Full catalog',
             advancedOptions: 'Advanced options',
-            searchChoices: 'Search choice, speaker, or context...',
+            searchChoices: 'Search choice, speaker, or preceding line...',
             allSpeakers: 'All speakers',
             sortSave: 'Save order',
             sortEpisode: 'Episode / scene',
             sortRarest: 'Rarest first',
-            toggleContext: 'Show context',
+            toggleContext: 'Show preceding line',
             toggleLine: 'Only with line',
             toggleStills: 'Only specific stills',
             toggleQte: 'Show QTE placeholders',
@@ -3237,12 +3253,12 @@
             modeMine: 'Minhas escolhas',
             modePlanner: 'Catálogo completo',
             advancedOptions: 'Opções avançadas',
-            searchChoices: 'Buscar escolha, falante ou contexto...',
+            searchChoices: 'Buscar escolha, falante ou fala anterior...',
             allSpeakers: 'Todos os falantes',
             sortSave: 'Ordem do save',
             sortEpisode: 'Episódio / cena',
             sortRarest: 'Mais raras primeiro',
-            toggleContext: 'Mostrar contexto',
+            toggleContext: 'Mostrar fala anterior',
             toggleLine: 'Só com fala anterior',
             toggleStills: 'Só stills específicos',
             toggleQte: 'Mostrar placeholders QTE',
