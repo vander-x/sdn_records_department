@@ -2311,7 +2311,7 @@
             'Antihero ≥ 20': 'Anti-herói ≥ 20',
             'Hero and Antihero both < 20': 'Herói e Anti-herói ambos < 20',
             'Kissed Blazer, or chose Mandy and didn’t back out': 'Beijou Blazer, ou escolheu Mandy e não recuou',
-            'Leaned In + Visi hero path': 'Leanou + caminho de herói da Visi',
+            'Leaned In + Visi hero path': 'Retribuiu a Visi + caminho de herói da Visi',
             'No active romance route': 'Nenhuma rota romântica ativa',
         };
         const item = (entry) => `<li class="archive-item${entry.current ? ' is-current' : ''}">
