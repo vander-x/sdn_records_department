@@ -1696,14 +1696,6 @@ body::after {
     padding-top: 10px;
     border-top: 1px dashed #c9b78f;
 }
-.save-finder-pick {
-    background: var(--game-yellow);
-    color: #17110a;
-    font-weight: 900;
-    border: 2px solid #000;
-    padding: 7px 12px;
-    font-size: 11px;
-}
 .save-finder-privacy { font-size: 10.5px; color: #6b5a3e; }
 @media (max-width: 600px) {
     .save-finder-code-row { flex-direction: column; }

@@ -47,7 +47,6 @@
     const saveFinder     = document.getElementById('saveFinder');
     const saveFinderBody = document.getElementById('saveFinderBody');
     const saveFinderOs   = document.getElementById('saveFinderOs');
-    const saveFinderPick = document.getElementById('saveFinderPick');
     const saveFinderTitle = document.getElementById('saveFinderTitle');
     const saveFinderDetected = document.getElementById('saveFinderDetected');
     const saveFinderPrivacy = document.getElementById('saveFinderPrivacy');
@@ -3373,8 +3372,8 @@
         if (saveFinderTitle) saveFinderTitle.textContent = L('Find your Dispatch save', 'Achar o seu save de Dispatch');
         if (saveFinderDetected) {
             saveFinderDetected.textContent = L(
-                `Detected: ${osLabel} · open the folder below and pick SaveSlot0.sav.`,
-                `Detectado: ${osLabel} · abra a pasta abaixo e escolha o SaveSlot0.sav.`
+                `Detected: ${osLabel} · click the SaveSlot file here drive or drop the .sav file.`,
+                `Detectado: ${osLabel} · clique no disco "SaveSlot file here" ou arraste o SaveSlot0.sav.`
             );
         }
         if (saveFinderPrivacy) {
@@ -3383,7 +3382,6 @@
                 'O arquivo é lido localmente no navegador — nada é enviado.'
             );
         }
-        if (saveFinderPick) saveFinderPick.textContent = L('Choose SaveSlot0.sav', 'Escolher SaveSlot0.sav');
         if (saveFinderOs) {
             const tab = (id, label) => `<button type="button" class="save-finder-tab${saveFinderOsChoice === id ? ' is-active' : ''}" data-save-os="${id}" role="tab" aria-selected="${saveFinderOsChoice === id}">${escapeHtml(label)}</button>`;
             saveFinderOs.innerHTML = tab('linux', 'Linux / Steam Deck') + tab('windows', 'Windows');
@@ -3395,15 +3393,19 @@
         const command = isLinux
             ? 'xdg-open "$HOME/.local/share/Steam/steamapps/compatdata/2592160/pfx/drive_c/users/steamuser/AppData/Local/Dispatch/Saved/SaveGames"'
             : 'explorer "$env:LOCALAPPDATA\\Dispatch\\Saved\\SaveGames"';
+        const pickerNote = L(
+            'Browsers cannot start the file picker in an arbitrary folder; first time, open the folder with the command above (after that the picker usually remembers it).',
+            'O seletor do navegador não abre direto numa pasta qualquer; na primeira vez, abra a pasta pelo comando acima (depois ele costuma lembrar dela).'
+        );
         const note = isLinux
             ? L(
                 'Steam library in another folder (for example ~/Steam)? Swap ~/.local/share/Steam for your Steam library path.',
                 'Biblioteca do Steam em outra pasta (por exemplo ~/Steam)? Troque ~/.local/share/Steam pelo caminho da sua biblioteca.'
-            )
+            ) + ' ' + pickerNote
             : L(
                 'The save folder is hidden by default; paste the path in the Explorer address bar if needed.',
                 'A pasta do save é oculta por padrão; cole o caminho na barra de endereço do Explorador se precisar.'
-            );
+            ) + ' ' + pickerNote;
         const copyButton = (text, kind) => `<button type="button" class="btn-mini save-finder-copy" data-copy-text="${escapeHtml(text)}" data-copy-kind="${kind}">${escapeHtml(L('Copy', 'Copiar'))}</button>`;
         saveFinderBody.innerHTML = `
             <div class="save-finder-row">
@@ -3447,7 +3449,6 @@
             }
             return;
         }
-        if (e.target.closest('#saveFinderPick')) fileInput.click();
     });
 
     function showToast(message, duration = 2800) {
