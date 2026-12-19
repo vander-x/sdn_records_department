@@ -3033,16 +3033,14 @@ body.lightbox-open { overflow: hidden; }
 
 .compare-title span { color: var(--game-red); }
 
-.compare-summary,
-.what-if-result {
+.compare-summary {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     margin: 8px 0;
 }
 
-.compare-grid,
-.what-if-grid {
+.compare-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
@@ -3102,21 +3100,6 @@ body.lightbox-open { overflow: hidden; }
     font-weight: 900;
 }
 .rarest-roasts { margin: 0; }
-.what-if-card { background: #f3e3bd; }
-.what-if-range,
-.what-if-check {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    color: #1b1208;
-    font-size: 11px;
-    font-weight: 700;
-}
-.what-if-check { flex-direction: row; align-items: center; gap: 7px; }
-.what-if-range input[type="range"] { width: 100%; accent-color: var(--game-red); }
-.what-if-actions { margin-top: 6px; }
-.what-if-result .analysis-summary-pill { background: #fffdf6; }
-
 /* ── PROFILE HEADER / ID / QUICK CHIPS ─────────────── */
 .paper-header-main { flex: 1; min-width: 0; }
 .paper-header-side {
@@ -3298,7 +3281,6 @@ body.lightbox-open { overflow: hidden; }
 
 @media (max-width: 700px) {
     .compare-grid,
-    .what-if-grid,
     .rarest-grid { grid-template-columns: 1fr; }
     .choice-select { width: 100%; }
     .paper-header { flex-wrap: wrap; }
@@ -3429,9 +3411,7 @@ body { font-size: 15px; }
 .rarest-pct,
 .compare-table,
 .compare-table th,
-.compare-choice-list,
-.what-if-check,
-.what-if-range { font-size: 12px; }
+.compare-choice-list { font-size: 12px; }
 .paper-tab { font-size: 10px; padding: 8px 8px; letter-spacing: 0.08em; }
 .journey-episode-title,
 .journey-item-text { font-size: 13px; }

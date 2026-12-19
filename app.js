@@ -616,9 +616,7 @@
             choiceSort.value = sortMode;
             renderChoicesList();
         }
-        const target = tabName === 'profile-analysis' && sortMode
-            ? document.getElementById('whatIfCard')
-            : document.querySelector('.paper-records');
+        const target = document.querySelector('.paper-records');
         if (target) {
             const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
             target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
@@ -2107,94 +2105,6 @@
         </article>`;
     }
 
-    function renderWhatIfCard(stats) {
-        const clamp = (value, max) => Math.max(0, Math.min(max, Number(value) || 0));
-        const mentor = clamp(stats['NV_RobertMentorCounter'], 60);
-        const sweet = clamp(stats['NV_SweetExitCounter'], 15);
-        const hero = clamp(stats['NV_Robert Hero'], 40);
-        const anti = clamp(stats['NV_Robert Antihero'], 40);
-        const checked = key => stats[key] === 1 ? ' checked' : '';
-        return `<article class="analysis-card analysis-card--wide what-if-card" id="whatIfCard">
-            <div class="analysis-kicker">What-if simulator</div>
-            <p class="analysis-copy">Nudge the counters behind the verified gates (Hero 20, Antihero 20, Mentor 40, Sweet Exit 5) to see how the ending readout changes. Fan-made model; it does not simulate every branch in the game.</p>
-            <div class="what-if-grid">
-                <label class="what-if-range">Hero Counter <strong id="whatIfHeroVal">${hero}</strong>
-                    <input type="range" id="whatIfHero" min="0" max="40" step="1" value="${hero}">
-                </label>
-                <label class="what-if-range">Antihero Counter <strong id="whatIfAntiVal">${anti}</strong>
-                    <input type="range" id="whatIfAnti" min="0" max="40" step="1" value="${anti}">
-                </label>
-                <label class="what-if-range">Mentor Score <strong id="whatIfMentorVal">${mentor}</strong>
-                    <input type="range" id="whatIfMentor" min="0" max="60" step="1" value="${mentor}">
-                </label>
-                <label class="what-if-range">Sweet Exit <strong id="whatIfSweetVal">${sweet}</strong>
-                    <input type="range" id="whatIfSweet" min="0" max="15" step="1" value="${sweet}">
-                </label>
-                <label class="what-if-check"><input type="checkbox" id="whatIfGoodOverride"${checked('BV_Visi_Good_Override')}> Visi Good Override</label>
-                <label class="what-if-check"><input type="checkbox" id="whatIfBadOverride"${checked('BV_Visi_Bad_Override')}> Visi Bad Override</label>
-                <label class="what-if-check"><input type="checkbox" id="whatIfLeanedIn"${checked('BV_Leaned In')}> Leaned In (Visi)</label>
-                <label class="what-if-check"><input type="checkbox" id="whatIfChoseInvisigal"${checked('BV_Chose Invisigal')}> Chose Invisigal (date)</label>
-                <label class="what-if-check"><input type="checkbox" id="whatIfKissedBlazer"${checked('BV_104 Kissed Blazer')}> Kissed Blazer</label>
-                <label class="what-if-check"><input type="checkbox" id="whatIfBackedOut"${checked('BV_BackedOutBlazer')}> Backed out (Blazer)</label>
-            </div>
-            <div class="what-if-result" id="whatIfResult" aria-live="polite"></div>
-            <div class="what-if-actions">
-                <button type="button" class="btn-mini" id="whatIfResetBtn">↻ Reset to save values</button>
-            </div>
-        </article>`;
-    }
-
-    function updateWhatIf() {
-        const result = document.getElementById('whatIfResult');
-        if (!result) return;
-        const sim = { ...allStats };
-        const hero = Number(document.getElementById('whatIfHero')?.value ?? 0);
-        const anti = Number(document.getElementById('whatIfAnti')?.value ?? 0);
-        const mentor = Number(document.getElementById('whatIfMentor')?.value ?? 0);
-        const sweet = Number(document.getElementById('whatIfSweet')?.value ?? 0);
-        const setVal = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
-        setVal('whatIfHeroVal', hero);
-        setVal('whatIfAntiVal', anti);
-        setVal('whatIfMentorVal', mentor);
-        setVal('whatIfSweetVal', sweet);
-        sim['NV_Robert Hero'] = hero;
-        sim['NV_Robert Antihero'] = anti;
-        sim['NV_RobertMentorCounter'] = mentor;
-        sim['NV_SweetExitCounter'] = sweet;
-        const flag = id => document.getElementById(id)?.checked ? 1 : 0;
-        sim['BV_Visi_Good_Override'] = flag('whatIfGoodOverride');
-        sim['BV_Visi_Bad_Override'] = flag('whatIfBadOverride');
-        sim['BV_Leaned In'] = flag('whatIfLeanedIn');
-        sim['BV_Chose Invisigal'] = flag('whatIfChoseInvisigal');
-        sim['BV_104 Kissed Blazer'] = flag('whatIfKissedBlazer');
-        sim['BV_BackedOutBlazer'] = flag('whatIfBackedOut');
-        const visiGood = ((mentor >= MENTOR_HERO_THRESHOLD) || sim['BV_Visi_Good_Override'] === 1) && sim['BV_Visi_Bad_Override'] !== 1;
-        const route = relationshipStatus(sim);
-        const sweetAvailable = sweet >= SWEET_EXIT_THRESHOLD;
-        const personality = robertPersonality(sim);
-        result.innerHTML = `<span class="analysis-summary-pill">Robert: ${escapeHtml(personality.label)} ending</span>
-            <span class="analysis-summary-pill">Visi: ${visiGood ? 'Hero path' : 'Villain path'}</span>
-            <span class="analysis-summary-pill">Route: ${escapeHtml(route)}</span>
-            <span class="analysis-summary-pill">Sweet Exit: ${sweetAvailable ? 'Available' : 'Locked'}</span>`;
-    }
-
-    function resetWhatIf() {
-        const stats = allStats;
-        const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
-        const check = (id, key) => { const el = document.getElementById(id); if (el) el.checked = stats[key] === 1; };
-        set('whatIfHero', Math.max(0, Math.min(40, Number(stats['NV_Robert Hero']) || 0)));
-        set('whatIfAnti', Math.max(0, Math.min(40, Number(stats['NV_Robert Antihero']) || 0)));
-        set('whatIfMentor', Math.max(0, Math.min(60, Number(stats['NV_RobertMentorCounter']) || 0)));
-        set('whatIfSweet', Math.max(0, Math.min(15, Number(stats['NV_SweetExitCounter']) || 0)));
-        check('whatIfGoodOverride', 'BV_Visi_Good_Override');
-        check('whatIfBadOverride', 'BV_Visi_Bad_Override');
-        check('whatIfLeanedIn', 'BV_Leaned In');
-        check('whatIfChoseInvisigal', 'BV_Chose Invisigal');
-        check('whatIfKissedBlazer', 'BV_104 Kissed Blazer');
-        check('whatIfBackedOut', 'BV_BackedOutBlazer');
-        updateWhatIf();
-    }
-
     function renderDebriefCard(summary, stats, choices) {
         const pt = uiLanguage === 'pt-BR';
         const L = (en, ptText) => pt ? ptText : en;
@@ -2464,7 +2374,6 @@
                 ${renderPlayerProfileCard(summary, stats, choices)}
                 ${renderRarestCard(choices)}
                 ${renderRouteArchiveCard(summary, stats)}
-                ${renderWhatIfCard(stats)}
                 <article class="analysis-card analysis-card--wide">
                     <div class="analysis-kicker">Narrative dialogue choices by episode</div>
                     <p class="analysis-copy">${summary.choices.narrative} narrative choice${summary.choices.narrative === 1 ? '' : 's'}${summary.choices.technical ? ` · ${summary.choices.technical} QTE/technical entries hidden by default` : ''}</p>
@@ -2473,7 +2382,6 @@
                 ${renderRecapCard(stats, choices)}
             </div>
         </div>`;
-        updateWhatIf();
     }
 
     function renderTrophyCase() {
@@ -3552,10 +3460,6 @@
     });
 
     document.getElementById('tab-profile-analysis')?.addEventListener('click', async (e) => {
-        if (e.target.closest('#whatIfResetBtn')) {
-            resetWhatIf();
-            return;
-        }
         if (e.target.closest('#rerollVerdictBtn')) {
             if (currentHrVerdicts.length <= 1) return;
             currentVerdictIndex = (currentVerdictIndex + 1) % currentHrVerdicts.length;
@@ -3574,14 +3478,6 @@
             showToast(ok ? 'Dossier copied. Handle with the appropriate lack of care.' : 'Clipboard blocked. HR will pretend not to notice.');
         }
     });
-    const profileAnalysisTab = document.getElementById('tab-profile-analysis');
-    profileAnalysisTab?.addEventListener('input', (e) => {
-        if (e.target.closest('#whatIfHero, #whatIfAnti, #whatIfMentor, #whatIfSweet')) updateWhatIf();
-    });
-    profileAnalysisTab?.addEventListener('change', (e) => {
-        if (e.target.closest('.what-if-card input')) updateWhatIf();
-    });
-
     copyPermalinkBtn?.addEventListener('click', async (e) => {
         e.stopPropagation();
         const text = permalinkUrl.textContent;
